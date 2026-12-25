@@ -14,6 +14,7 @@ PRINT N'== [0] RESET DB ==';
 
 PRINT N'== [1] SCHEMA ==';
 :r 01_schema/01_tables.sql
+:r 01_schema/04_facility_v5_tables.sql
 :r 01_schema/03_partition_checkin.sql
 :r 01_schema/02_indexes.sql
 
@@ -31,6 +32,7 @@ PRINT N'== [3] SEED (optional but recommended) ==';
 :r 03_seed/03_seed_transactions.sql
 -- Bulk checkin chay rieng khi can (ton thoi gian):
 -- :r 03_seed/04_seed_checkin_bulk.sql
+:r 03_seed/05_seed_facility_v5.sql
 
 PRINT N'== DEPLOY DONE ==';
 GO
