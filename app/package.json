@@ -1,0 +1,16 @@
+{
+  "name": "fitlife-demo-module1",
+  "version": "1.0.0",
+  "private": true,
+  "description": "FitLife GD2 - Demo web Module 1 (KB-08/KB-09, KT-06) - Tai",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.21.2",
+    "mssql": "^11.0.1"
+  }
+}
