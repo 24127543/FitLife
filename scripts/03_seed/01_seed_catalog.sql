@@ -10,7 +10,8 @@
      [TONY]   CheckIn (~300-500k dong) de thu nghiem partition D11.
    ---------------------------------------------------------------------
    TRANG THAI
-     [DA CHOT]    Seed danh muc duoi day (idempotent, khong nhan doi).
+     [DA CHOT]    Seed danh muc HangThanhVien + GoiDichVu duoi day (idempotent, khong nhan doi).
+     [DA CHOT]    HoiVien + LichSuHang: seed tai 03_seed/02_seed_master.sql [OWNER: Thien].
      [DA CHOT]    D24: quay ve GD1 - Spa la goi 3/6/12 thang (khong ve le,
                   khong thoi han 99). D18/D21 da huy.
      [DA CHOT]    Data gen >= 70.000 dong: scripts/t05/01_gen_data.sql.
