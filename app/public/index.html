@@ -17,10 +17,10 @@
         <a class="nav-item" href="#/thuc-the/hoa-don" data-nav="hoa-don">Hóa đơn</a>
         <a class="nav-item" href="#/thuc-the/chi-nhanh" data-nav="chi-nhanh">Chi nhánh</a>
         <a class="nav-item" href="#/thuc-the/nhan-vien" data-nav="nhan-vien">Nhân viên</a>
-        <a class="nav-item" href="#/thuc-the/lich-cong-tac" data-nav="lich-cong-tac">Lịch công tác</a>
-        <a class="nav-item" href="#/thuc-the/hoa-hong" data-nav="hoa-hong">Hoa hồng PT</a>
+        <a class="nav-item" href="#/thuc-the/lich-cong-tac" data-nav="lich-cong-tac">Nơi làm việc</a>
+        <a class="nav-item" href="#/thuc-the/hoa-hong" data-nav="hoa-hong">Hoa hồng huấn luyện viên</a>
       </nav>
-      <div class="db-pill" title="Trạng thái kết nối cơ sở dữ liệu">
+      <div class="db-pill" title="Trạng thái kết nối">
         <span class="dot warn" id="dbDot"></span>
         <div>
           <div id="dbText">Đang kiểm tra...</div>
@@ -37,93 +37,89 @@
         <div>
           <p class="breadcrumb">FitLife Hub / <span id="pageTitle">Trang chủ</span></p>
           <h1>Quản lý phòng gym</h1>
-          <p class="page-desc" id="pageDesc">Theo dõi dữ liệu và thực hiện các thao tác quản lý nghiệp vụ.</p>
+          <p class="page-desc" id="pageDesc">Quản lý các hoạt động hằng ngày của phòng tập.</p>
         </div>
         <div class="page-actions">
-          <button class="btn ghost" id="btnRefresh" type="button">Làm mới dữ liệu</button>
+          <button class="btn ghost" id="btnRefresh" type="button">Tải lại</button>
         </div>
       </div>
 
       <div class="home-tabs" aria-label="Nhóm chức năng">
-        <button class="tab active" data-home-group="nhan-su" type="button">Nhân sự &amp; hoa hồng PT</button>
-        <button class="tab" data-home-group="hoi-vien" type="button">Hội viên &amp; Loyalty</button>
-        <button class="tab" data-home-group="checkin-pt" type="button">Check-in &amp; Lịch PT</button>
+        <button class="tab active" data-home-group="nhan-su" type="button">Nhân viên và hoa hồng</button>
+        <button class="tab" data-home-group="hoi-vien" type="button">Hội viên và điểm thưởng</button>
+        <button class="tab" data-home-group="checkin-pt" type="button">Vào phòng tập và lịch huấn luyện</button>
         <button class="tab" data-home-group="hoa-don-bao-cao" type="button">Hóa đơn &amp; Báo cáo</button>
       </div>
 
-      <!-- Nhóm: Nhân sự & hoa hồng PT (KB-08,09 / V5) -->
-      <div class="subtab-cards home-group" data-home-group-panel="nhan-su" aria-label="Chức năng nhân sự và hoa hồng PT">
+      <div class="subtab-cards home-group" data-home-group-panel="nhan-su" aria-label="Chức năng nhân viên và hoa hồng">
         <button class="subtab-card active" data-home-tab="tra-cuu" type="button">
-          <span class="subtab-card-title">Tra cứu công tác</span>
-          <span class="subtab-card-desc">DM-09 · Xem chi nhánh công tác của nhân viên theo ngày.</span>
+          <span class="subtab-card-title">Nơi làm việc</span>
+          <span class="subtab-card-desc">Xem nhân viên làm ở chi nhánh nào vào một ngày.</span>
         </button>
         <button class="subtab-card" data-home-tab="dieu-chuyen" type="button">
-          <span class="subtab-card-title">Điều chuyển nhân viên</span>
-          <span class="subtab-card-desc">DM-10 · Ghi nhận chuyển chi nhánh và kiểm tra điều kiện nghiệp vụ.</span>
+          <span class="subtab-card-title">Chuyển nhân viên</span>
+          <span class="subtab-card-desc">Ghi nhận nhân viên chuyển sang chi nhánh khác.</span>
         </button>
         <button class="subtab-card" data-home-tab="muc-hoa-hong" type="button">
-          <span class="subtab-card-title">Mức hoa hồng</span>
-          <span class="subtab-card-desc">Phụ trợ · Thêm mức hoa hồng mới và kiểm tra trigger append-only.</span>
+          <span class="subtab-card-title">Mức hoa hồng mỗi buổi</span>
+          <span class="subtab-card-desc">Thêm mức hoa hồng mới cho huấn luyện viên.</span>
         </button>
         <button class="subtab-card" data-home-tab="hoa-hong-ky" type="button">
-          <span class="subtab-card-title">Hoa hồng theo kỳ</span>
-          <span class="subtab-card-desc">DM-11/12/13 · Tính, xem kết quả, chốt hoặc xóa kết quả kỳ chưa chốt.</span>
+          <span class="subtab-card-title">Hoa hồng theo tháng</span>
+          <span class="subtab-card-desc">Tính, xem, xác nhận hoặc xóa kết quả tháng.</span>
         </button>
         <button class="subtab-card" data-home-tab="doi-soat" type="button">
-          <span class="subtab-card-title">Đối soát hoa hồng</span>
-          <span class="subtab-card-desc">KT-06 · So sánh cách gán CN sai và cách đúng theo ngày dạy.</span>
+          <span class="subtab-card-title">Kiểm tra kết quả hoa hồng</span>
+          <span class="subtab-card-desc">So sánh chi nhánh trên lịch hẹn với nơi làm việc trong ngày tập.</span>
         </button>
       </div>
 
-      <!-- Nhóm: Hội viên & Loyalty (KB-01,03,04 / V4,V1) - WORKPLACE: app/routes/module2.js, app/public/js/module2.js -->
-      <div class="subtab-cards home-group hidden" data-home-group-panel="hoi-vien" aria-label="Chức năng hội viên và loyalty">
+      <div class="subtab-cards home-group hidden" data-home-group-panel="hoi-vien" aria-label="Chức năng hội viên và điểm thưởng">
         <button class="subtab-card active" data-home-tab="m2-dang-ky-mua-goi" type="button">
           <span class="subtab-card-title">Đăng ký & mua gói</span>
-          <span class="subtab-card-desc">DM-01 (KB-01, KT-02) · Tạo hội viên mới và gói đầu tiên.</span>
+          <span class="subtab-card-desc">Tạo hồ sơ hội viên và đăng ký gói tập.</span>
         </button>
         <button class="subtab-card" data-home-tab="m2-ghi-diem-xet-hang" type="button">
           <span class="subtab-card-title">Ghi điểm & xét hạng</span>
-          <span class="subtab-card-desc">DM-03 (KB-03, KT-04) · Cộng điểm và cập nhật hạng hội viên.</span>
+          <span class="subtab-card-desc">Cộng điểm và cập nhật hạng hội viên.</span>
         </button>
         <button class="subtab-card" data-home-tab="m2-kiem-tra-cong" type="button">
-          <span class="subtab-card-title">Kiểm tra quyền vào cổng</span>
-          <span class="subtab-card-desc">DM-04 (KB-04, KT-01) · Xác thực gói còn hiệu lực khi quét cổng.</span>
+          <span class="subtab-card-title">Kiểm tra gói tập</span>
+          <span class="subtab-card-desc">Kiểm tra gói tập còn hạn trước khi vào.</span>
         </button>
       </div>
 
-      <!-- Nhóm: Check-in & Lịch PT (KB-05,06,07 / V1,V2) - WORKPLACE: app/routes/module3.js, app/public/js/module3.js -->
-      <div class="subtab-cards home-group hidden" data-home-group-panel="checkin-pt" aria-label="Chức năng check-in và lịch PT">
+      <div class="subtab-cards home-group hidden" data-home-group-panel="checkin-pt" aria-label="Chức năng vào phòng tập và lịch huấn luyện">
         <button class="subtab-card active" data-home-tab="m3-checkin-out" type="button">
-          <span class="subtab-card-title">Check-in / Check-out</span>
-          <span class="subtab-card-desc">DM-05 (KB-05, KT-01) · Ghi nhận lượt vào/ra tại cổng.</span>
+          <span class="subtab-card-title">Ghi nhận vào / ra</span>
+          <span class="subtab-card-desc">Ghi nhận thời gian hội viên đến và rời phòng tập.</span>
         </button>
         <button class="subtab-card" data-home-tab="m3-dat-lich-pt" type="button">
-          <span class="subtab-card-title">Đặt lịch PT</span>
-          <span class="subtab-card-desc">DM-06 (KB-06, KT-05) · Đặt lịch và chống trùng giờ HLV.</span>
+          <span class="subtab-card-title">Đặt lịch huấn luyện</span>
+          <span class="subtab-card-desc">Chọn giờ tập cùng huấn luyện viên.</span>
         </button>
         <button class="subtab-card" data-home-tab="m3-huy-doi-lich" type="button">
-          <span class="subtab-card-title">Hủy / đổi lịch PT</span>
-          <span class="subtab-card-desc">DM-07 (KB-07, KT-05) · Cập nhật lịch theo nghiệp vụ.</span>
+          <span class="subtab-card-title">Đổi hoặc hủy lịch</span>
+          <span class="subtab-card-desc">Cập nhật lịch tập đã đặt.</span>
         </button>
         <button class="subtab-card" data-home-tab="m3-hoan-thanh-danh-gia" type="button">
           <span class="subtab-card-title">Hoàn thành & đánh giá</span>
-          <span class="subtab-card-desc">DM-08 (KB-07, KT-05) · Hoàn thành buổi PT và ghi đánh giá.</span>
+          <span class="subtab-card-desc">Xác nhận buổi tập và ghi nhận xét.</span>
         </button>
       </div>
 
-      <!-- Nhóm: Hóa đơn & Báo cáo (KB-02,10 / V3) - WORKPLACE: app/routes/module4.js, app/public/js/module4.js -->
       <div class="subtab-cards home-group hidden" data-home-group-panel="hoa-don-bao-cao" aria-label="Chức năng hóa đơn và báo cáo">
         <button class="subtab-card active" data-home-tab="m4-lap-hoa-don" type="button">
           <span class="subtab-card-title">Lập hóa đơn</span>
-          <span class="subtab-card-desc">DM-02 (KB-02, KT-03) · Tạo hóa đơn bán lẻ/mua gói.</span>
+          <span class="subtab-card-desc">Tạo hóa đơn bán hàng hoặc mua gói tập.</span>
         </button>
         <button class="subtab-card" data-home-tab="m4-bao-cao-doanh-thu" type="button">
           <span class="subtab-card-title">Báo cáo doanh thu</span>
-          <span class="subtab-card-desc">DM-14 (KB-10, KT-03) · Thống kê doanh thu theo chi nhánh/kỳ.</span>
+          <span class="subtab-card-desc">Xem doanh thu theo chi nhánh và thời gian.</span>
         </button>
         <button class="subtab-card" data-home-tab="m4-bao-cao-lap-day" type="button">
           <span class="subtab-card-title">Tỷ lệ lấp đầy</span>
-          <span class="subtab-card-desc">DM-15 (KB-10, KT-03) · Thống kê lấp đầy theo khung giờ.</span>
+          <span class="subtab-card-desc">Xem mức độ sử dụng phòng theo giờ.</span>
         </button>
       </div>
 
@@ -132,16 +128,16 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Tra cứu công tác theo ngày</h2>
-              <p class="muted">Xem nhân viên/HLV đang làm việc tại chi nhánh nào trong ngày được chọn.</p>
+              <h2>Xem nơi làm việc</h2>
+              <p class="muted">Xem nhân viên làm ở chi nhánh nào vào ngày đã chọn.</p>
             </div>
           </div>
           <form id="formLookup" class="form inline filter-bar">
             <label>Mã nhân viên <input name="maNV" id="lookupMaNV" type="number" value="1" min="1" required /></label>
-            <label>Ngày tra cứu <input name="ngay" id="lookupNgay" type="date" value="2026-06-15" required /></label>
-            <button class="btn" type="submit">Tra cứu</button>
-            <button class="btn ghost" type="button" id="presetLookupBefore">Mốc 15/06/2026</button>
-            <button class="btn ghost" type="button" id="presetLookupAfter">Mốc 15/07/2026</button>
+            <label>Ngày <input name="ngay" id="lookupNgay" type="date" value="2026-06-15" required /></label>
+            <button class="btn" type="submit">Xem</button>
+            <button class="btn ghost" type="button" id="presetLookupBefore">Trước ngày chuyển</button>
+            <button class="btn ghost" type="button" id="presetLookupAfter">Sau ngày chuyển</button>
           </form>
           <div id="lookupResult" class="result"></div>
         </div>
@@ -152,17 +148,17 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Điều chuyển nhân viên</h2>
-              <p class="muted">Ghi nhận chuyển chi nhánh làm việc. Hệ thống kiểm tra điều kiện nghiệp vụ trước khi lưu.</p>
+              <h2>Chuyển nhân viên</h2>
+              <p class="muted">Chọn nhân viên, chi nhánh mới và ngày bắt đầu làm việc.</p>
             </div>
           </div>
           <form id="formTransfer" class="form inline filter-bar">
-            <label>Mã nhân viên <input name="maNV" id="transferMaNV" type="number" value="2" min="1" required /></label>
+            <label>Mã nhân viên <input name="maNV" id="transferMaNV" type="number" value="61" min="1" required /></label>
             <label>Chi nhánh mới <input name="maCNMoi" id="transferMaCNMoi" type="number" value="2" min="1" required /></label>
-            <label>Ngày hiệu lực <input name="ngayHieuLuc" id="transferNgay" type="date" value="2026-08-01" required /></label>
-            <button class="btn" type="submit">Lưu điều chuyển</button>
-            <button class="btn ghost" type="button" id="presetTransferValid">Dữ liệu mẫu hợp lệ</button>
-            <button class="btn ghost" type="button" id="presetTransferInvalid">Dữ liệu mẫu lỗi</button>
+            <label>Ngày bắt đầu <input name="ngayHieuLuc" id="transferNgay" type="date" value="2026-06-01" required /></label>
+            <button class="btn" type="submit">Lưu thay đổi</button>
+            <button class="btn ghost" type="button" id="presetTransferValid">Điền ví dụ chuyển được</button>
+            <button class="btn ghost" type="button" id="presetTransferInvalid">Điền ví dụ không chuyển được</button>
           </form>
           <div id="transferResult" class="result"></div>
         </div>
@@ -173,27 +169,27 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Mức hoa hồng PT</h2>
-              <p class="muted">Thêm mức hoa hồng mới theo ngày áp dụng. Mức đã lưu không được sửa/xóa để đảm bảo lịch sử tính lương.</p>
+              <h2>Mức hoa hồng mỗi buổi</h2>
+              <p class="muted">Thêm mức hoa hồng áp dụng từ một ngày. Mức đã lưu không thể sửa hoặc xóa.</p>
             </div>
           </div>
           <form id="formAddRate" class="form inline filter-bar">
             <label>Ngày áp dụng <input name="ngayApDung" id="rateNgay" type="date" value="2026-10-01" required /></label>
-            <label>Số tiền/buổi (VNĐ) <input name="soTienMotBuoi" id="rateSoTien" type="number" value="190000" min="1" step="1000" required /></label>
-            <button class="btn" type="submit">Thêm mức mới</button>
+            <label>Hoa hồng mỗi buổi (đồng) <input name="soTienMotBuoi" id="rateSoTien" type="number" value="190000" min="1" step="1000" required /></label>
+            <button class="btn" type="submit">Thêm mức</button>
           </form>
           <details class="details subtle-details">
-            <summary>Kiểm tra quy tắc không sửa/xóa</summary>
+            <summary>Thử sửa hoặc xóa mức đã lưu</summary>
             <div class="form inline" style="margin-top:10px">
               <label>Ngày áp dụng <input id="rateTestDate" type="date" value="2026-04-01" /></label>
-              <label>Số tiền mới <input id="rateTestMoney" type="number" value="999000" min="1" step="1000" /></label>
+              <label>Mức tiền mới <input id="rateTestMoney" type="number" value="999000" min="1" step="1000" /></label>
               <button class="btn ghost" id="btnRateUpdate" type="button">Thử sửa</button>
               <button class="btn ghost" id="btnRateDelete" type="button">Thử xóa</button>
             </div>
-            <p class="muted small" style="margin:8px 0 0">Thao tác này dự kiến bị hệ thống từ chối.</p>
+            <p class="muted small" style="margin:8px 0 0">Mức đã lưu không thể sửa hoặc xóa.</p>
           </details>
           <div id="rateResult" class="result"></div>
-          <div class="subhead">Danh sách mức hoa hồng</div>
+          <div class="subhead">Các mức hoa hồng</div>
           <div id="rateTable" class="result"></div>
         </div>
       </section>
@@ -203,8 +199,8 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Hoa hồng theo kỳ</h2>
-              <p class="muted">Tính hoa hồng cho HLV theo tháng/năm, xem kết quả, chốt kỳ hoặc xóa kết quả kỳ chưa chốt.</p>
+              <h2>Hoa hồng theo tháng</h2>
+              <p class="muted">Tính, xem, xác nhận hoặc xóa kết quả hoa hồng của tháng đã chọn.</p>
             </div>
           </div>
           <form id="formKy" class="form inline filter-bar">
@@ -212,8 +208,8 @@
             <label>Năm <input name="nam" id="kyNam" type="number" min="2000" value="2026" required /></label>
             <button class="btn" id="btnTinh" type="button">Tính hoa hồng</button>
             <button class="btn ghost" id="btnXemKy" type="button">Xem kết quả</button>
-            <button class="btn ghost" id="btnChot" type="button">Chốt kỳ</button>
-            <button class="btn danger" id="btnXoaKy" type="button">Xóa kết quả kỳ</button>
+            <button class="btn ghost" id="btnChot" type="button">Xác nhận tháng</button>
+            <button class="btn danger" id="btnXoaKy" type="button">Xóa kết quả tháng</button>
           </form>
           <div id="kyResult" class="result"></div>
           <div id="kySummary" class="result"></div>
@@ -226,12 +222,12 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Đối soát hoa hồng</h2>
-              <p class="muted">So sánh kết quả tính theo chi nhánh gắn trên lịch hẹn (cách cũ) và theo chi nhánh công tác tại ngày dạy (cách đúng).</p>
+              <h2>Kiểm tra kết quả hoa hồng</h2>
+              <p class="muted">So sánh chi nhánh trên lịch hẹn với nơi huấn luyện viên làm việc vào ngày tập.</p>
             </div>
             <div class="head-actions">
-              <button class="btn ghost" type="button" id="btnPresetKT06">Nạp kỳ 06/2026</button>
-              <button class="btn" type="submit" form="formKT06" id="btnRunKT06">Chạy đối soát</button>
+              <button class="btn ghost" type="button" id="btnPresetKT06">Chọn tháng 6/2026</button>
+              <button class="btn" type="submit" form="formKT06" id="btnRunKT06">So sánh kết quả</button>
             </div>
           </div>
 
@@ -246,41 +242,34 @@
 
           <div class="compare-grid">
             <div>
-              <div class="subhead">Cách cũ (theo chi nhánh lịch hẹn)</div>
+              <div class="subhead">Theo chi nhánh ghi trên lịch hẹn</div>
               <div id="kt06Baseline" class="result"></div>
             </div>
             <div>
-              <div class="subhead">Cách đúng (theo lịch công tác ngày dạy)</div>
+              <div class="subhead">Theo nơi làm việc trong ngày tập</div>
               <div id="kt06Optimized" class="result"></div>
             </div>
           </div>
 
-          <div class="subhead">Đối chiếu với dữ liệu HoaHongPT đã lưu</div>
+          <div class="subhead">So sánh với hoa hồng đã lưu</div>
           <div id="kt06Compare" class="result"></div>
 
           <details class="details">
-            <summary>Chi tiết kỹ thuật (SQL và kế hoạch thực thi)</summary>
+            <summary>Thông tin dành cho kỹ thuật</summary>
             <div class="sql-grid">
-              <div><div class="subhead">SQL cách cũ</div><pre class="code" id="sqlBaseline"></pre></div>
-              <div><div class="subhead">SQL cách đúng</div><pre class="code" id="sqlOptimized"></pre></div>
+              <div><div class="subhead">Câu lệnh tính theo lịch hẹn</div><pre class="code" id="sqlBaseline"></pre></div>
+              <div><div class="subhead">Câu lệnh tính theo ngày làm việc</div><pre class="code" id="sqlOptimized"></pre></div>
             </div>
-            <div class="subhead">Số liệu đo tham khảo</div>
+            <div class="subhead">Số đo tham khảo ngày 26/12/2026 (không phải kết quả trực tiếp của lần kiểm tra này)</div>
             <div class="table-wrap">
               <table class="table">
-                <thead><tr><th>Lần chạy</th><th>Elapsed (ms)</th><th>CPU (ms)</th><th>Logical reads</th><th>Physical reads</th><th>Số dòng</th></tr></thead>
-                <tbody>
-                  <tr><td>Cách cũ - 1</td><td>8</td><td>8</td><td>590</td><td>0</td><td>48</td></tr>
-                  <tr><td>Cách cũ - 2</td><td>10</td><td>10</td><td>590</td><td>0</td><td>48</td></tr>
-                  <tr><td>Cách cũ - 3</td><td>7</td><td>7</td><td>590</td><td>0</td><td>48</td></tr>
-                  <tr class="good"><td>Cách đúng - 1</td><td>150</td><td>143</td><td>17</td><td>0</td><td>48</td></tr>
-                  <tr class="good"><td>Cách đúng - 2</td><td>132</td><td>127</td><td>17</td><td>0</td><td>48</td></tr>
-                  <tr class="good"><td>Cách đúng - 3</td><td>155</td><td>148</td><td>17</td><td>0</td><td>48</td></tr>
-                </tbody>
+                <thead><tr><th>Lượt chạy</th><th>Thời gian (ms)</th><th>Thời gian xử lý (ms)</th><th>Lượt đọc dữ liệu</th><th>Lượt đọc từ đĩa</th><th>Số dòng</th></tr></thead>
+                <tbody id="kt06Benchmark"></tbody>
               </table>
             </div>
             <div class="compare-grid" style="margin-top:12px">
-              <figure class="plan"><img src="/plans/plan_baseline.png" alt="Execution plan cách cũ" class="zoomable" data-plan="/plans/plan_baseline.png" /><figcaption>Execution plan cách cũ</figcaption></figure>
-              <figure class="plan"><img src="/plans/plan_optim.png" alt="Execution plan cách đúng" class="zoomable" data-plan="/plans/plan_optim.png" /><figcaption>Execution plan cách đúng</figcaption></figure>
+              <figure class="plan"><img src="/plans/plan_baseline.png" alt="Sơ đồ xử lý tham khảo từ dữ liệu cũ" class="zoomable" data-plan="/plans/plan_baseline.png" /><figcaption>Sơ đồ tham khảo từ dữ liệu cũ; không phản ánh lần so sánh hiện tại.</figcaption></figure>
+              <figure class="plan"><img src="/plans/plan_optim.png" alt="Sơ đồ xử lý tham khảo từ dữ liệu cũ" class="zoomable" data-plan="/plans/plan_optim.png" /><figcaption>Sơ đồ tham khảo từ dữ liệu cũ; không phản ánh lần so sánh hiện tại.</figcaption></figure>
             </div>
           </details>
         </div>
@@ -288,22 +277,17 @@
     </section>
 
 
-      <!-- ===================== NHÓM: HỘI VIÊN & LOYALTY (placeholder) ===================== -->
       <section class="tab-panel hidden" data-tab-panel="m2-dang-ky-mua-goi">
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Đăng ký hội viên &amp; mua gói đầu tiên <span class="muted" style="font-size:12px;font-weight:500">(DM-01 · KB-01 · KT-02)</span></h2>
-              <p class="muted">Tạo hồ sơ hội viên mới và gói đã mua trong một giao dịch. Người phụ trách xem <code>docs/Phan_cong_GĐ2.md</code>.</p>
+              <h2>Đăng ký hội viên và mua gói tập</h2>
+              <p class="muted">Tạo hồ sơ hội viên mới và đăng ký gói tập.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module2.js</code> · <code>app/public/js/module2.js</code></p>
-            <p><strong>SQL gợi ý:</strong> <code>scripts/02_programmability/10_procs_membership.sql</code> · <code>scripts/04_tests/10_test_membership.sql</code></p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_DangKyHoiVien_MuaGoi</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM2InfoDm01" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM2InfoDm01" type="button">Thông tin thêm</button>
           </div>
           <div id="m2Dm01Result" class="result"></div>
         </div>
@@ -313,17 +297,13 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Ghi điểm thưởng &amp; xét nâng hạng <span class="muted" style="font-size:12px;font-weight:500">(DM-03 · KB-03 · KT-04)</span></h2>
+              <h2>Cộng điểm và xét hạng hội viên</h2>
               <p class="muted">Cộng điểm theo hóa đơn và cập nhật hạng hội viên khi đủ ngưỡng.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module2.js</code> · <code>app/public/js/module2.js</code></p>
-            <p><strong>SQL gợi ý:</strong> <code>scripts/02_programmability/10_procs_membership.sql</code> · <code>scripts/04_tests/10_test_membership.sql</code></p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_GhiDiem_XetHang</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM2InfoDm03" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM2InfoDm03" type="button">Thông tin thêm</button>
           </div>
           <div id="m2Dm03Result" class="result"></div>
         </div>
@@ -333,38 +313,29 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Kiểm tra quyền vào cổng <span class="muted" style="font-size:12px;font-weight:500">(DM-04 · KB-04 · KT-01)</span></h2>
-              <p class="muted">Xác thực hội viên có gói còn hiệu lực trước khi cho vào cổng.</p>
+              <h2>Kiểm tra gói tập</h2>
+              <p class="muted">Kiểm tra hội viên còn hạn sử dụng trước khi vào phòng tập.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module2.js</code> · <code>app/public/js/module2.js</code></p>
-            <p><strong>SQL gợi ý:</strong> <code>scripts/02_programmability/10_procs_membership.sql</code> · <code>scripts/04_tests/10_test_membership.sql</code></p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_KiemTraQuyenVaoCong</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM2InfoDm04" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM2InfoDm04" type="button">Thông tin thêm</button>
           </div>
           <div id="m2Dm04Result" class="result"></div>
         </div>
       </section>
 
-      <!-- ===================== NHÓM: CHECK-IN & LỊCH PT (placeholder) ===================== -->
       <section class="tab-panel hidden" data-tab-panel="m3-checkin-out">
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Ghi nhận check-in / check-out <span class="muted" style="font-size:12px;font-weight:500">(DM-05 · KB-05 · KT-01)</span></h2>
-              <p class="muted">Ghi nhận lượt vào/ra tại cổng, xử lý quét lặp và lượt mở lệch chi nhánh.</p>
+              <h2>Ghi nhận vào và ra</h2>
+              <p class="muted">Ghi nhận thời gian hội viên đến và rời phòng tập.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module3.js</code> · <code>app/public/js/module3.js</code></p>
-            <p><strong>SQL gợi ý:</strong> <code>scripts/02_programmability/40_procs_checkin_report.sql</code> · <code>scripts/01_schema/03_partition_checkin.sql</code> · <code>scripts/04_tests/40_test_checkin_partition.sql</code></p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_GhiNhanCheckInOut</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM3InfoDm05" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM3InfoDm05" type="button">Thông tin thêm</button>
           </div>
           <div id="m3Dm05Result" class="result"></div>
         </div>
@@ -374,17 +345,13 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Đặt lịch PT <span class="muted" style="font-size:12px;font-weight:500">(DM-06 · KB-06 · KT-05)</span></h2>
-              <p class="muted">Đặt lịch PT và chống trùng giờ HLV.</p>
+              <h2>Đặt lịch huấn luyện</h2>
+              <p class="muted">Chọn giờ tập cùng huấn luyện viên.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module3.js</code> · <code>app/public/js/module3.js</code></p>
-            <p><strong>SQL gợi ý:</strong> file proc PT theo module (chốt theo script thực tế) · <code>scripts/01_schema/02_indexes.sql</code></p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_DatLichPT</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM3InfoDm06" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM3InfoDm06" type="button">Thông tin thêm</button>
           </div>
           <div id="m3Dm06Result" class="result"></div>
         </div>
@@ -394,17 +361,13 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Hủy / đổi lịch PT <span class="muted" style="font-size:12px;font-weight:500">(DM-07 · KB-07 · KT-05)</span></h2>
-              <p class="muted">Cập nhật lịch theo nghiệp vụ hủy/đổi, đảm bảo không để trùng lịch.</p>
+              <h2>Đổi hoặc hủy lịch</h2>
+              <p class="muted">Cập nhật lịch tập đã đặt.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module3.js</code> · <code>app/public/js/module3.js</code></p>
-            <p><strong>SQL gợi ý:</strong> file proc PT theo module (chốt theo script thực tế)</p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_HuyDoiLichPT</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM3InfoDm07" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM3InfoDm07" type="button">Thông tin thêm</button>
           </div>
           <div id="m3Dm07Result" class="result"></div>
         </div>
@@ -414,38 +377,29 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Hoàn thành &amp; đánh giá buổi PT <span class="muted" style="font-size:12px;font-weight:500">(DM-08 · KB-07 · KT-05)</span></h2>
-              <p class="muted">Ghi nhận hoàn thành buổi PT và lưu đánh giá (mỗi lịch 1 lần).</p>
+              <h2>Hoàn thành và đánh giá buổi tập</h2>
+              <p class="muted">Xác nhận buổi tập đã diễn ra và ghi nhận xét.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module3.js</code> · <code>app/public/js/module3.js</code></p>
-            <p><strong>SQL gợi ý:</strong> file proc PT theo module (chốt theo script thực tế)</p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_HoanThanhDanhGiaPT</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM3InfoDm08" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM3InfoDm08" type="button">Thông tin thêm</button>
           </div>
           <div id="m3Dm08Result" class="result"></div>
         </div>
       </section>
 
-      <!-- ===================== NHÓM: HÓA ĐƠN & BÁO CÁO (placeholder) ===================== -->
       <section class="tab-panel hidden" data-tab-panel="m4-lap-hoa-don">
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Lập hóa đơn bán lẻ/mua gói <span class="muted" style="font-size:12px;font-weight:500">(DM-02 · KB-02 · KT-03)</span></h2>
-              <p class="muted">Tạo hóa đơn, chi tiết, trừ tồn/cấp gói trong một giao dịch.</p>
+              <h2>Lập hóa đơn</h2>
+              <p class="muted">Tạo hóa đơn bán hàng hoặc mua gói tập.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module4.js</code> · <code>app/public/js/module4.js</code></p>
-            <p><strong>SQL gợi ý:</strong> <code>scripts/02_programmability/20_procs_sales.sql</code> · <code>scripts/04_tests/20_test_sales.sql</code></p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_LapHoaDon</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM4InfoDm02" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM4InfoDm02" type="button">Thông tin thêm</button>
           </div>
           <div id="m4Dm02Result" class="result"></div>
         </div>
@@ -455,17 +409,13 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Báo cáo doanh thu <span class="muted" style="font-size:12px;font-weight:500">(DM-14 · KB-10 · KT-03)</span></h2>
+              <h2>Báo cáo doanh thu</h2>
               <p class="muted">Thống kê doanh thu theo chi nhánh và khoảng thời gian.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module4.js</code> · <code>app/public/js/module4.js</code></p>
-            <p><strong>SQL gợi ý:</strong> <code>scripts/02_programmability/20_procs_sales.sql</code> (hoặc file báo cáo theo module) · <code>scripts/04_tests/20_test_sales.sql</code></p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_BaoCaoDoanhThu</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM4InfoDm14" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM4InfoDm14" type="button">Thông tin thêm</button>
           </div>
           <div id="m4Dm14Result" class="result"></div>
         </div>
@@ -475,17 +425,13 @@
         <div class="card">
           <div class="card-head">
             <div>
-              <h2>Báo cáo tỷ lệ lấp đầy <span class="muted" style="font-size:12px;font-weight:500">(DM-15 · KB-10 · KT-03)</span></h2>
+              <h2>Báo cáo mức sử dụng phòng</h2>
               <p class="muted">Thống kê tỷ lệ lấp đầy theo chi nhánh/khung giờ.</p>
             </div>
           </div>
-          <div class="note-box">
-            <p><strong>Workplace:</strong> <code>app/routes/module4.js</code> · <code>app/public/js/module4.js</code></p>
-            <p><strong>SQL gợi ý:</strong> file proc báo cáo theo module (chốt theo script thực tế)</p>
-            <p><strong>Đối tượng CSDL chính:</strong> <code>sp_BaoCaoTyLeLapDay</code></p>
-          </div>
+          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
           <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM4InfoDm15" type="button">Xem hướng dẫn cài đặt</button>
+            <button class="btn ghost" id="btnM4InfoDm15" type="button">Thông tin thêm</button>
           </div>
           <div id="m4Dm15Result" class="result"></div>
         </div>
@@ -518,7 +464,7 @@
   <div id="imgModal" class="modal" aria-hidden="true">
     <div class="modal-inner">
       <button class="btn ghost modal-close" id="modalClose" type="button">Đóng</button>
-      <img id="modalImg" src="" alt="Execution plan" />
+      <img id="modalImg" src="" alt="Sơ đồ xử lý" />
       <div id="modalCaption" class="muted small" style="margin-top:8px"></div>
     </div>
   </div>

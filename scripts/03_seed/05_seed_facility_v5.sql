@@ -10,10 +10,10 @@
    - Du lieu can co cho 4.1 / KT-06:
        * 12 ChiNhanh, 120 NhanVien, 60 HLV.
        * LichSuCongTac lien mach (RB-08/09/13), co HLV MaNV = 1 doi CN
-         giua ky thang 6/2026 (CN 1 -> CN 2 tu 2026-07-01) de thay sai RB-21.
+         giua ky thang 6/2026 (CN 1 -> CN 2 tu 2026-06-16) de thay sai RB-21.
        * 84.000 dong LichHenPT_V5Bench (mo phong LichHenPT cua Tony, >= 70.000),
          MaCN luon gan = CN hien tai => Baseline (gom theo lh.MaCN) sai,
-         Sau (fn_XacDinhChiNhanhTaiNgay) dung.
+         Sau (JOIN LichSuCongTac tai ngay day) dung.
        * HoaHongPT thang 6/2026 duoc tinh bang sp_TinhHoaHongPT.
    - Chay bang sqlcmd: them -f 65001 (UTF-8); SET QUOTED_IDENTIFIER ON bat
      buoc vi co filtered index IX_LichSuCongTac_MaNV_DangMo.
@@ -25,6 +25,19 @@ GO
 SET ANSI_NULLS ON;
 GO
 SET QUOTED_IDENTIFIER ON;
+GO
+
+IF NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE name = N'CK_LichHenPT_V5Bench_TrangThai'
+      AND parent_object_id = OBJECT_ID(N'dbo.LichHenPT_V5Bench')
+      AND definition LIKE N'%N''Hủy''%'
+)
+BEGIN
+    RAISERROR(N'Chay lai 01_schema/04_facility_v5_tables.sql de cap nhat mien TrangThai truoc khi seed.', 16, 1);
+    RETURN;
+END;
 GO
 
 /* ---------------------------------------------------------------------
@@ -90,13 +103,13 @@ INSERT INTO dbo.LichSuCongTac (MaNV, NgayBatDau, MaCN, NgayKetThuc)
 SELECT so.MaNV,
        CONVERT(DATE, '2025-01-01'),
        ((so.MaNV - 1) % 12) + 1,
-       CASE WHEN so.MaNV = 1 THEN CONVERT(DATE, '2026-06-30') ELSE NULL END
+       CASE WHEN so.MaNV = 1 THEN CONVERT(DATE, '2026-06-15') ELSE NULL END
 FROM so
 WHERE so.MaNV <= 120;
 GO
 
 INSERT INTO dbo.LichSuCongTac (MaNV, NgayBatDau, MaCN, NgayKetThuc)
-VALUES (1, CONVERT(DATE, '2026-07-01'), 2, NULL);
+VALUES (1, CONVERT(DATE, '2026-06-16'), 2, NULL);
 GO
 
 /* ---------------------------------------------------------------------
@@ -152,9 +165,9 @@ SELECT ((nums.n - 1) % 60) + 1,
        DATEADD(HOUR, 8 + (nums.n % 10),
                DATEADD(DAY, (nums.n - 1) % 365,
                        CONVERT(DATETIME2(3), '2026-01-01T00:00:00'))),
-       CASE WHEN nums.n % 10 <= 7 THEN N'Đã hoàn thành'
-            WHEN nums.n % 10 = 8  THEN N'Đã hủy'
-            ELSE N'Chưa diễn ra'
+       CASE WHEN (nums.n * 7 + nums.n / 60) % 10 < 7 THEN N'Đã hoàn thành'
+            WHEN (nums.n * 7 + nums.n / 60) % 10 = 7 THEN N'Hủy'
+            ELSE N'Đã đặt'
        END
 FROM nums
 JOIN dbo.LichSuCongTac AS lst

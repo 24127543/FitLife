@@ -57,20 +57,27 @@ module.exports = function module1Routes({ getBookingTable }) {
       const ngayHieuLuc = asDateStr(req.body.ngayHieuLuc, "ngayHieuLuc");
       const pool = await getPool();
 
-      await pool
+      const transfer = await pool
         .request()
         .input("MaNV", sql.Int, maNV)
         .input("MaCNMoi", sql.Int, maCNMoi)
         .input("NgayApDung", sql.Date, ngayHieuLuc)
+        .output("DaThayDoi", sql.Bit)
         .execute("dbo.sp_DieuChuyenNhanVien");
 
       const after = await pool.request().input("MaNV", sql.Int, maNV)
         .query(`SELECT TOP 5 ls.MaNV, ls.MaCN, ls.NgayBatDau, ls.NgayKetThuc
                 FROM dbo.LichSuCongTac ls WHERE ls.MaNV = @MaNV ORDER BY ls.NgayBatDau DESC;`);
 
+      const changed = Boolean(transfer.output.DaThayDoi);
+      const [year, month, day] = ngayHieuLuc.split("-");
+      const ngayHienThi = `${day}/${month}/${year}`;
       res.json({
         ok: true,
-        message: `Đã điều chuyển NV ${maNV} sang CN ${maCNMoi} từ ${ngayHieuLuc}.`,
+        message: changed
+          ? `Đã chuyển nhân viên số ${maNV} sang chi nhánh số ${maCNMoi} từ ngày ${ngayHienThi}.`
+          : `Nhân viên số ${maNV} đã làm việc tại chi nhánh số ${maCNMoi}; không cần thay đổi.`,
+        changed,
         lichSuSau: after.recordset,
       });
     } catch (err) {
@@ -93,7 +100,7 @@ module.exports = function module1Routes({ getBookingTable }) {
         );
       res.json({
         ok: true,
-        message: `Đã thêm mức hoa hồng ${soTien} áp dụng từ ${ngayApDung}.`,
+        message: `Đã thêm mức hoa hồng ${soTien.toLocaleString("vi-VN")} đồng mỗi buổi, áp dụng từ ${ngayApDung}.`,
       });
     } catch (err) {
       sendErr(res, err);
@@ -116,7 +123,7 @@ module.exports = function module1Routes({ getBookingTable }) {
       res.json({
         ok: true,
         message:
-          "UPDATE thành công (không mong đợi nếu trigger hoạt động đúng).",
+          "Mức tiền đã được sửa. Đây không phải kết quả mong đợi; hãy báo người quản lý.",
       });
     } catch (err) {
       sendErr(res, err);
@@ -135,7 +142,7 @@ module.exports = function module1Routes({ getBookingTable }) {
       res.json({
         ok: true,
         message:
-          "DELETE thành công (không mong đợi nếu trigger hoạt động đúng).",
+          "Mức tiền đã bị xóa. Đây không phải kết quả mong đợi; hãy báo người quản lý.",
       });
     } catch (err) {
       sendErr(res, err);
@@ -153,7 +160,7 @@ module.exports = function module1Routes({ getBookingTable }) {
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam)
         .execute("dbo.sp_TinhHoaHongPT");
-      res.json({ ok: true, message: `Đã tính hoa hồng kỳ ${thang}/${nam}.` });
+      res.json({ ok: true, message: `Đã tính hoa hồng tháng ${thang}/${nam}.` });
     } catch (err) {
       sendErr(res, err);
     }
@@ -170,7 +177,7 @@ module.exports = function module1Routes({ getBookingTable }) {
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam)
         .execute("dbo.sp_ChotKyHoaHong");
-      res.json({ ok: true, message: `Đã chốt kỳ hoa hồng ${thang}/${nam}.` });
+      res.json({ ok: true, message: `Đã xác nhận hoa hồng tháng ${thang}/${nam}.` });
     } catch (err) {
       sendErr(res, err);
     }
@@ -249,7 +256,7 @@ module.exports = function module1Routes({ getBookingTable }) {
         0;
       res.json({
         ok: true,
-        message: `Đã xóa ${deleted} dòng HoaHongPT của kỳ ${thang}/${nam}.`,
+        message: `Đã xóa ${deleted} kết quả hoa hồng của tháng ${thang}/${nam}.`,
         deletedCount: deleted,
       });
     } catch (err) {
@@ -260,20 +267,36 @@ module.exports = function module1Routes({ getBookingTable }) {
   // KT-06 (hỗ trợ KB-08/09, liên quan DM-09/DM-11; không phải DM riêng): đối soát CN tại ngày dạy
   function buildKT06Query(mode) {
     const bt = bookingTable();
-    const groupExpr =
-      mode === "baseline"
-        ? "lh.MaCN"
-        : "dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE))";
+    if (mode === "baseline") {
+      return `
+        SELECT lh.MaHLV, lh.MaCN, COUNT(*) AS SoBuoi
+        FROM dbo.${bt} AS lh
+        WHERE lh.TrangThai = N'Đã hoàn thành'
+          AND lh.ThoiGianBatDau >= @Tu
+          AND lh.ThoiGianBatDau <  @Den
+        GROUP BY lh.MaHLV, lh.MaCN
+        ORDER BY lh.MaHLV, lh.MaCN;`;
+    }
+
     return `
-      SELECT lh.MaHLV,
-             ${groupExpr} AS MaCN,
-             COUNT(*) AS SoBuoi
-      FROM dbo.${bt} AS lh
-      WHERE lh.TrangThai = N'Đã hoàn thành'
-        AND lh.ThoiGianBatDau >= @Tu
-        AND lh.ThoiGianBatDau <  @Den
-      GROUP BY lh.MaHLV, ${groupExpr}
-      ORDER BY lh.MaHLV, MaCN;`;
+      ;WITH TheoNgay AS (
+        SELECT lh.MaHLV,
+               CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
+               COUNT(*) AS SoBuoiNgay
+        FROM dbo.${bt} AS lh
+        WHERE lh.TrangThai = N'Đã hoàn thành'
+          AND lh.ThoiGianBatDau >= @Tu
+          AND lh.ThoiGianBatDau <  @Den
+        GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
+      )
+      SELECT t.MaHLV, c.MaCN, SUM(t.SoBuoiNgay) AS SoBuoi
+      FROM TheoNgay AS t
+      JOIN dbo.LichSuCongTac AS c
+        ON c.MaNV = t.MaHLV
+       AND c.NgayBatDau <= t.NgayDay
+       AND (c.NgayKetThuc IS NULL OR c.NgayKetThuc >= t.NgayDay)
+      GROUP BY t.MaHLV, c.MaCN
+      ORDER BY t.MaHLV, c.MaCN;`;
   }
 
   router.get("/kt06/baseline", async (req, res) => {
@@ -392,18 +415,20 @@ module.exports = function module1Routes({ getBookingTable }) {
           },
         },
         measured: {
-          note: "Số liệu đo lấy từ log KT-06 (3+3 lần, warm cache, không DBCC DROPCLEANBUFFERS).",
+          note: "Số liệu tham khảo từ log KT-06 ngày 26/12/2026; không phải số đo của request hiện tại.",
           baseline: {
-            logicalReads: [590, 590, 590],
-            cpuMs: [8, 10, 7],
-            elapsedMs: [8, 10, 7],
-            rows: 48,
+            logicalReads: [556, 556, 556],
+            cpuMs: [6, 7, 6],
+            elapsedMs: [7, 6, 6],
+            physicalReads: [0, 0, 0],
+            rows: [60, 60, 60],
           },
           optimized: {
             logicalReads: [17, 17, 17],
-            cpuMs: [143, 127, 148],
-            elapsedMs: [150, 132, 155],
-            rows: 48,
+            cpuMs: [2, 2, 2],
+            elapsedMs: [2, 1, 1],
+            physicalReads: [0, 0, 0],
+            rows: [61, 61, 61],
           },
         },
       });

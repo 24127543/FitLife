@@ -7,7 +7,8 @@ function formatRows(rows, columns) {
     const out = { ...r };
     for (const c of columns) {
       const v = r[c.key];
-      if (c.type === 'date' && v) out[c.key] = fmtDate(v);
+      if (v === null || v === undefined) out[c.key] = '—';
+      else if (c.type === 'date') out[c.key] = fmtDate(v);
       else if (c.type === 'datetime' && v) out[c.key] = fmtDateTime(v);
       else if (c.type === 'money' && v != null && v !== '') out[c.key] = formatMoney(v);
     }

@@ -113,8 +113,54 @@ CREATE TABLE dbo.LichHenPT_V5Bench
     CONSTRAINT FK_LichHenPT_V5Bench_MaHLV FOREIGN KEY (MaHLV) REFERENCES dbo.HLV (MaNV),
     CONSTRAINT FK_LichHenPT_V5Bench_MaCN  FOREIGN KEY (MaCN)  REFERENCES dbo.ChiNhanh (MaCN),
     CONSTRAINT CK_LichHenPT_V5Bench_TrangThai
-        CHECK (TrangThai IN (N'Đã hoàn thành', N'Đã hủy', N'Chưa diễn ra'))
+        CHECK (TrangThai IN (N'Đã đặt', N'Đã hoàn thành', N'Hủy'))
 );
+GO
+
+IF EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE name = N'CK_LichHenPT_V5Bench_TrangThai'
+      AND parent_object_id = OBJECT_ID(N'dbo.LichHenPT_V5Bench')
+      AND definition NOT LIKE N'%N''Hủy''%'
+)
+OR NOT EXISTS (
+    SELECT 1
+    FROM sys.check_constraints
+    WHERE name = N'CK_LichHenPT_V5Bench_TrangThai'
+      AND parent_object_id = OBJECT_ID(N'dbo.LichHenPT_V5Bench')
+)
+BEGIN
+    BEGIN TRY
+        BEGIN TRANSACTION;
+
+        IF EXISTS (
+            SELECT 1
+            FROM sys.check_constraints
+            WHERE name = N'CK_LichHenPT_V5Bench_TrangThai'
+              AND parent_object_id = OBJECT_ID(N'dbo.LichHenPT_V5Bench')
+        )
+            ALTER TABLE dbo.LichHenPT_V5Bench
+                DROP CONSTRAINT CK_LichHenPT_V5Bench_TrangThai;
+
+        UPDATE dbo.LichHenPT_V5Bench
+        SET TrangThai = CASE TrangThai
+                            WHEN N'Đã hủy' THEN N'Hủy'
+                            WHEN N'Chưa diễn ra' THEN N'Đã đặt'
+                            ELSE TrangThai
+                        END;
+
+        ALTER TABLE dbo.LichHenPT_V5Bench WITH CHECK
+            ADD CONSTRAINT CK_LichHenPT_V5Bench_TrangThai
+            CHECK (TrangThai IN (N'Đã đặt', N'Đã hoàn thành', N'Hủy'));
+
+        COMMIT TRANSACTION;
+    END TRY
+    BEGIN CATCH
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+        THROW;
+    END CATCH;
+END;
 GO
 
 SELECT name FROM sys.tables

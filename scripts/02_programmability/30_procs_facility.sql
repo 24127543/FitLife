@@ -2,7 +2,7 @@
    30_procs_facility.sql - FitLife Hub / GD2
    [OWNER: TAI] Module 1 [V5]: KB-08, KB-09 (7 doi tuong da chot o Chuong 3)
      - fn_XacDinhChiNhanhTaiNgay   (RB-08, RB-18, RB-21)
-     - sp_DieuChuyenNhanVien       (RB-09,10,11,16,18)
+     - sp_DieuChuyenNhanVien       (RB-03,09,10,11,14,15,16,18)
      - sp_TinhHoaHongPT            (RB-19..RB-30)
      - sp_ChotKyHoaHong            (RB-16, RB-29)
      - TRG_LichSuCongTac_KhoangCongTac (RB-08,12,13,17)
@@ -46,6 +46,9 @@ BEGIN
 
     RETURN @MaCN;
 END;
+GO
+
+DROP FUNCTION IF EXISTS dbo.fn_XacDinhChiNhanhTaiNgay_ITVF;
 GO
 
 /* ---------------------------------------------------------------------
@@ -134,6 +137,33 @@ BEGIN
         ROLLBACK TRANSACTION;
         RETURN;
     END;
+
+    /* 2e) RB-03/09: ban cong tac dang mo phai thuoc CN dang hoat dong */
+    IF EXISTS (
+        SELECT 1
+        FROM inserted AS i
+        JOIN dbo.ChiNhanh AS cn ON cn.MaCN = i.MaCN
+        WHERE i.NgayKetThuc IS NULL
+          AND cn.TrangThai <> N'Đang hoạt động'
+    )
+    BEGIN
+        RAISERROR(N'RB-03/09: Chi nhanh cua ban cong tac dang mo da ngung hoat dong.', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+
+    /* 2f) RB-17: khong duoc sua ban ghi cong tac da ket thuc
+       (Khong bat DELETE tren trigger de 05_seed_facility_v5.sql chay idempotent.) */
+    IF EXISTS (
+        SELECT 1
+        FROM deleted AS d
+        WHERE d.NgayKetThuc IS NOT NULL
+    )
+    BEGIN
+        RAISERROR(N'RB-17: Khong duoc sua ban ghi cong tac da ket thuc.', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
 END;
 GO
 
@@ -144,11 +174,13 @@ GO
 CREATE OR ALTER PROCEDURE dbo.sp_DieuChuyenNhanVien
     @MaNV       INT,
     @MaCNMoi    INT,
-    @NgayApDung DATE
+    @NgayApDung DATE,
+    @DaThayDoi  BIT = 0 OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    SET @DaThayDoi = 0;
 
     IF @MaNV IS NULL OR @MaCNMoi IS NULL OR @NgayApDung IS NULL
     BEGIN
@@ -165,25 +197,75 @@ BEGIN
         RAISERROR(N'RB-09: MaCNMoi khong ton tai.', 16, 1);
         RETURN;
     END;
-
-    DECLARE @MaCNHienTai INT;
-    SELECT @MaCNHienTai = l.MaCN
-    FROM dbo.LichSuCongTac AS l
-    WHERE l.MaNV = @MaNV
-      AND l.NgayKetThuc IS NULL;
-
-    IF @MaCNHienTai IS NULL
+    IF NOT EXISTS (
+        SELECT 1
+        FROM dbo.ChiNhanh
+        WHERE MaCN = @MaCNMoi
+          AND TrangThai = N'Đang hoạt động'
+    )
     BEGIN
-        RAISERROR(N'RB-08/18: Khong tim thay ban cong tac dang mo cua nhan vien.', 16, 1);
+        RAISERROR(N'RB-03/14: Chi nhánh đích đã ngừng hoạt động.', 16, 1);
         RETURN;
-    END;
-    IF @MaCNHienTai = @MaCNMoi
-    BEGIN
-        PRINT N'Nhan vien dang cong tac tai chinh chi nhanh nay; khong co gi thay doi.';
-        RETURN 0;
     END;
 
     BEGIN TRANSACTION;
+        DECLARE @MaCNHienTai INT, @NgayBatDauHienTai DATE;
+        SELECT @MaCNHienTai = l.MaCN,
+               @NgayBatDauHienTai = l.NgayBatDau
+        FROM dbo.LichSuCongTac AS l WITH (UPDLOCK, HOLDLOCK)
+        WHERE l.MaNV = @MaNV
+          AND l.NgayKetThuc IS NULL;
+
+        IF @MaCNHienTai IS NULL
+        BEGIN
+            ROLLBACK TRANSACTION;
+            RAISERROR(N'RB-08/18: Khong tim thay ban cong tac dang mo cua nhan vien.', 16, 1);
+            RETURN;
+        END;
+        IF @NgayApDung <= @NgayBatDauHienTai
+        BEGIN
+            ROLLBACK TRANSACTION;
+            RAISERROR(N'RB-15: Ngày hiệu lực phải sau ngày bắt đầu công tác hiện tại.', 16, 1);
+            RETURN;
+        END;
+        IF @NgayApDung > CAST(GETDATE() AS DATE)
+        BEGIN
+            ROLLBACK TRANSACTION;
+            RAISERROR(N'RB-15: Ngày hiệu lực không được ở tương lai.', 16, 1);
+            RETURN;
+        END;
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.KyHoaHong
+            WHERE Thang = MONTH(@NgayApDung)
+              AND Nam = YEAR(@NgayApDung)
+              AND TrangThai = N'Đã chốt'
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            RAISERROR(N'RB-16: Không được điều chuyển trong kỳ hoa hồng đã chốt.', 16, 1);
+            RETURN;
+        END;
+        IF @MaCNHienTai = @MaCNMoi
+        BEGIN
+            COMMIT TRANSACTION;
+            PRINT N'Nhan vien dang cong tac tai chinh chi nhanh nay; khong co gi thay doi.';
+            RETURN 0;
+        END;
+        IF EXISTS (
+            SELECT 1
+            FROM dbo.LichHenPT_V5Bench AS lh
+            WHERE lh.MaHLV = @MaNV
+              AND lh.MaCN = @MaCNHienTai
+              AND lh.TrangThai = N'Đã đặt'
+              AND lh.ThoiGianBatDau >= @NgayApDung
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            RAISERROR(N'RB-18: HLV con lich PT Da dat tai chi nhanh cu tu ngay hieu luc.', 16, 1);
+            RETURN;
+        END;
+
         UPDATE dbo.LichSuCongTac
         SET NgayKetThuc = DATEADD(DAY, -1, @NgayApDung)
         WHERE MaNV = @MaNV
@@ -192,6 +274,7 @@ BEGIN
         INSERT INTO dbo.LichSuCongTac (MaNV, NgayBatDau, MaCN, NgayKetThuc)
         VALUES (@MaNV, @NgayApDung, @MaCNMoi, NULL);
     COMMIT TRANSACTION;
+    SET @DaThayDoi = 1;
     RETURN 0;
 END;
 GO
@@ -245,10 +328,27 @@ BEGIN
 END;
 GO
 
+/* 5b) TRG_KyHoaHong_ChanMoKhoa (RB-29)
+       Chan sua/mo khoa/xoa ky hoa hong da chot tren dbo.KyHoaHong. */
+CREATE OR ALTER TRIGGER dbo.TRG_KyHoaHong_ChanMoKhoa
+ON dbo.KyHoaHong
+AFTER UPDATE, DELETE
+AS
+BEGIN
+    SET NOCOUNT ON;
+    IF EXISTS (SELECT 1 FROM deleted WHERE TrangThai = N'Đã chốt')
+    BEGIN
+        RAISERROR(N'RB-29: Ky hoa hong da chot, khong duoc sua/mo khoa hoac xoa.', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+END;
+GO
+
 /* ---------------------------------------------------------------------
    6) sp_TinhHoaHongPT (KB-09)
       - Chi lay buoi PT N'Đã hoàn thành' trong ky [@DauKy, @CuoiKy).
-      - Gan MaCN theo fn_XacDinhChiNhanhTaiNgay tai ngay buoi day (RB-21).
+      - Gom theo (MaHLV, NgayDay) va JOIN LichSuCongTac tai ngay buoi day (RB-21).
       - Lay SoTien tu MucHoaHongPT co NgayApDung <= @DauKy gan nhat (RB-25).
       - Ky Chưa chốt: xoa-ghi lai toan bo, KHONG cong don (RB-28).
       - Khong luu TongHoaHong: tinh SoBuoi * SoTien khi truy van (RB-26).
@@ -302,19 +402,28 @@ BEGIN
         DELETE FROM dbo.HoaHongPT
         WHERE Thang = @Thang AND Nam = @Nam;
 
+        ;WITH TheoNgay AS (
+            SELECT lh.MaHLV,
+                   CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
+                   COUNT(*) AS SoBuoiNgay
+            FROM dbo.LichHenPT_V5Bench AS lh
+            WHERE lh.TrangThai = N'Đã hoàn thành'
+              AND lh.ThoiGianBatDau >= @DauKy
+              AND lh.ThoiGianBatDau <  @CuoiKy
+            GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
+        )
         INSERT INTO dbo.HoaHongPT (MaNV, MaCN, Thang, Nam, SoBuoi)
-        SELECT lh.MaHLV,
-               dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)),
+        SELECT t.MaHLV,
+               c.MaCN,
                @Thang,
                @Nam,
-               COUNT(*)
-        FROM dbo.LichHenPT_V5Bench AS lh
-        WHERE lh.TrangThai = N'Đã hoàn thành'
-          AND lh.ThoiGianBatDau >= @DauKy
-          AND lh.ThoiGianBatDau <  @CuoiKy
-        GROUP BY lh.MaHLV,
-                 dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE))
-        HAVING COUNT(*) > 0;
+               SUM(t.SoBuoiNgay)
+        FROM TheoNgay AS t
+        JOIN dbo.LichSuCongTac AS c
+          ON c.MaNV = t.MaHLV
+         AND c.NgayBatDau <= t.NgayDay
+         AND (c.NgayKetThuc IS NULL OR c.NgayKetThuc >= t.NgayDay)
+        GROUP BY t.MaHLV, c.MaCN;
 
         DECLARE @SoDong INT = @@ROWCOUNT;
         PRINT N'Da tinh ky ' + CAST(@Thang AS NVARCHAR(2)) + N'/' + CAST(@Nam AS NVARCHAR(4))
@@ -361,6 +470,6 @@ WHERE schema_id = SCHEMA_ID(N'dbo')
   AND name IN (N'fn_XacDinhChiNhanhTaiNgay', N'sp_DieuChuyenNhanVien',
                N'sp_TinhHoaHongPT', N'sp_ChotKyHoaHong',
                N'TRG_LichSuCongTac_KhoangCongTac', N'TRG_MucHoaHongPT_AppendOnly',
-               N'TRG_KyHoaHong_KhoaKyChot')
+               N'TRG_KyHoaHong_KhoaKyChot', N'TRG_KyHoaHong_ChanMoKhoa')
 ORDER BY type_desc, name;
 GO
