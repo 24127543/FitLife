@@ -7,7 +7,7 @@
      + 3 lan chay moi cau hinh (Baseline-1..3, Optim-1..3).
    - Baseline: gom buoi theo lh.MaCN (sai RB-21), KHONG co index phu tro
      tren LichHenPT_V5Bench -> quet bang lon.
-   - Optim: gan CN bang dbo.fn_XacDinhChiNhanhTaiNgay tai ngay day
+   - Optim: gom theo HLV/ngay truoc, JOIN truc tiep dbo.LichSuCongTac tai ngay day
      + filtered index (ThoiGianBatDau, MaHLV) WHERE TrangThai = N'Đã hoàn thành'
      + IX_LichSuCongTac_MaNV_DangMo.
    - Script tu dong DROP index benchmark o dau de moi lan chay deu do duoc
@@ -30,7 +30,93 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 /* ---------------------------------------------------------------------
-   0) [4.1] So dong that te + kiem tra FK mo coi (phai = 0)
+   0) RB-03/14/15/16: kiem tra dieu kien dieu chuyen, rollback toan bo test.
+   --------------------------------------------------------------------- */
+PRINT N'== KIEM TRA RB-03/14/15/16: sp_DieuChuyenNhanVien ==';
+DECLARE @NgayBatDauTest DATE,
+        @NgayHienTaiTest DATE = CAST(GETDATE() AS DATE),
+        @NgayTuongLaiTest DATE = DATEADD(DAY, 1, CAST(GETDATE() AS DATE));
+SELECT @NgayBatDauTest = NgayBatDau
+FROM dbo.LichSuCongTac
+WHERE MaNV = 1 AND NgayKetThuc IS NULL;
+
+BEGIN TRANSACTION;
+    UPDATE dbo.ChiNhanh
+    SET TrangThai = N'Ngừng hoạt động'
+    WHERE MaCN = 12;
+
+    BEGIN TRY
+        EXEC dbo.sp_DieuChuyenNhanVien
+             @MaNV = 1, @MaCNMoi = 12, @NgayApDung = @NgayHienTaiTest;
+        THROW 51000, N'Test RB-03/14 failed: inactive branch was accepted.', 1;
+    END TRY
+    BEGIN CATCH
+        IF ERROR_MESSAGE() NOT LIKE N'RB-03/14:%'
+        BEGIN
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            THROW;
+        END;
+        PRINT N'PASS RB-03/14: chi nhanh dung hoat dong bi tu choi.';
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    END CATCH;
+
+BEGIN TRANSACTION;
+    BEGIN TRY
+        EXEC dbo.sp_DieuChuyenNhanVien
+             @MaNV = 1, @MaCNMoi = 12, @NgayApDung = @NgayBatDauTest;
+        THROW 51001, N'Test RB-15 failed: non-later effective date was accepted.', 1;
+    END TRY
+    BEGIN CATCH
+        IF ERROR_MESSAGE() NOT LIKE N'RB-15: Ngày hiệu lực phải sau%'
+        BEGIN
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            THROW;
+        END;
+        PRINT N'PASS RB-15: ngay hieu luc khong sau ngay bat dau hien tai bi tu choi.';
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    END CATCH;
+
+BEGIN TRANSACTION;
+    BEGIN TRY
+        EXEC dbo.sp_DieuChuyenNhanVien
+             @MaNV = 1,
+             @MaCNMoi = 12,
+             @NgayApDung = @NgayTuongLaiTest;
+        THROW 51002, N'Test RB-15 failed: future effective date was accepted.', 1;
+    END TRY
+    BEGIN CATCH
+        IF ERROR_MESSAGE() NOT LIKE N'RB-15: Ngày hiệu lực không được ở tương lai%'
+        BEGIN
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            THROW;
+        END;
+        PRINT N'PASS RB-15: ngay hieu luc trong tuong lai bi tu choi.';
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    END CATCH;
+
+BEGIN TRANSACTION;
+    UPDATE dbo.KyHoaHong
+    SET TrangThai = N'Đã chốt'
+    WHERE Thang = 6 AND Nam = 2026;
+
+    BEGIN TRY
+        EXEC dbo.sp_DieuChuyenNhanVien
+             @MaNV = 1, @MaCNMoi = 1, @NgayApDung = '2026-06-20';
+        THROW 51003, N'Test RB-16 failed: transfer in a closed period was accepted.', 1;
+    END TRY
+    BEGIN CATCH
+        IF ERROR_MESSAGE() NOT LIKE N'RB-16:%'
+        BEGIN
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            THROW;
+        END;
+        PRINT N'PASS RB-16: dieu chuyen trong ky da chot bi tu choi.';
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    END CATCH;
+GO
+
+/* ---------------------------------------------------------------------
+   1) [4.1] So dong that te + kiem tra FK mo coi (phai = 0)
    --------------------------------------------------------------------- */
 PRINT N'== [4.1] SO DONG THUC TE ==';
 SELECT N'ChiNhanh' AS Bang, COUNT(*) AS SoDong FROM dbo.ChiNhanh
@@ -73,7 +159,7 @@ FROM dbo.LichHenPT_V5Bench b LEFT JOIN dbo.ChiNhanh c ON c.MaCN = b.MaCN WHERE c
 GO
 
 /* ---------------------------------------------------------------------
-   1) Dam bao Baseline khong co index phu tro (de do dung cau hinh truoc)
+   2) Dam bao Baseline khong co index phu tro (de do dung cau hinh truoc)
    --------------------------------------------------------------------- */
 IF EXISTS (
     SELECT 1 FROM sys.indexes
@@ -89,7 +175,7 @@ SET STATISTICS TIME ON;
 GO
 
 /* ---------------------------------------------------------------------
-   2) BASELINE x3: lay MaCN tu lich hen (sai RB-21), quet bang lon
+   3) BASELINE x3: lay MaCN tu lich hen (sai RB-21), quet bang lon
    --------------------------------------------------------------------- */
 DECLARE @Tu DATE = '2026-06-01', @Den DATE = '2026-07-01';
 PRINT N'=== KT-06 Baseline-1 ===';
@@ -125,7 +211,7 @@ ORDER BY lh.MaHLV, lh.MaCN;
 GO
 
 /* ---------------------------------------------------------------------
-   3) Tao filtered index cho cau hinh Sau
+   4) Tao filtered index cho cau hinh Sau
       (tuong ung IX_LichHenPT_ThoiGianBatDau_MaHLV tren LichHenPT that)
    --------------------------------------------------------------------- */
 IF NOT EXISTS (
@@ -139,48 +225,78 @@ CREATE NONCLUSTERED INDEX IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV
 GO
 
 /* ---------------------------------------------------------------------
-   4) OPTIM x3: gan CN tai ngay day bang fn_XacDinhChiNhanhTaiNgay (RB-21)
+   5) OPTIM x3: gom theo HLV/ngay truoc, JOIN truc tiep LichSuCongTac tai ngay day (RB-21)
    --------------------------------------------------------------------- */
 DECLARE @Tu DATE = '2026-06-01', @Den DATE = '2026-07-01';
 PRINT N'=== KT-06 Optim-1 ===';
-SELECT lh.MaHLV,
-       dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)) AS MaCN,
-       COUNT(*) AS SoBuoi
-FROM dbo.LichHenPT_V5Bench AS lh
-WHERE lh.TrangThai = N'Đã hoàn thành'
-  AND lh.ThoiGianBatDau >= @Tu
-  AND lh.ThoiGianBatDau <  @Den
-GROUP BY lh.MaHLV,
-         dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE))
-ORDER BY lh.MaHLV, MaCN;
+;WITH TheoNgay AS (
+    SELECT lh.MaHLV,
+           CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
+           COUNT(*) AS SoBuoiNgay
+    FROM dbo.LichHenPT_V5Bench AS lh
+    WHERE lh.TrangThai = N'Đã hoàn thành'
+      AND lh.ThoiGianBatDau >= @Tu
+      AND lh.ThoiGianBatDau <  @Den
+    GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
+)
+SELECT t.MaHLV,
+       c.MaCN,
+       SUM(t.SoBuoiNgay) AS SoBuoi
+FROM TheoNgay AS t
+JOIN dbo.LichSuCongTac AS c
+  ON c.MaNV = t.MaHLV
+ AND c.NgayBatDau <= t.NgayDay
+ AND (c.NgayKetThuc IS NULL OR c.NgayKetThuc >= t.NgayDay)
+GROUP BY t.MaHLV, c.MaCN
+ORDER BY t.MaHLV, c.MaCN;
 GO
 
 DECLARE @Tu DATE = '2026-06-01', @Den DATE = '2026-07-01';
 PRINT N'=== KT-06 Optim-2 ===';
-SELECT lh.MaHLV,
-       dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)) AS MaCN,
-       COUNT(*) AS SoBuoi
-FROM dbo.LichHenPT_V5Bench AS lh
-WHERE lh.TrangThai = N'Đã hoàn thành'
-  AND lh.ThoiGianBatDau >= @Tu
-  AND lh.ThoiGianBatDau <  @Den
-GROUP BY lh.MaHLV,
-         dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE))
-ORDER BY lh.MaHLV, MaCN;
+;WITH TheoNgay AS (
+    SELECT lh.MaHLV,
+           CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
+           COUNT(*) AS SoBuoiNgay
+    FROM dbo.LichHenPT_V5Bench AS lh
+    WHERE lh.TrangThai = N'Đã hoàn thành'
+      AND lh.ThoiGianBatDau >= @Tu
+      AND lh.ThoiGianBatDau <  @Den
+    GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
+)
+SELECT t.MaHLV,
+       c.MaCN,
+       SUM(t.SoBuoiNgay) AS SoBuoi
+FROM TheoNgay AS t
+JOIN dbo.LichSuCongTac AS c
+  ON c.MaNV = t.MaHLV
+ AND c.NgayBatDau <= t.NgayDay
+ AND (c.NgayKetThuc IS NULL OR c.NgayKetThuc >= t.NgayDay)
+GROUP BY t.MaHLV, c.MaCN
+ORDER BY t.MaHLV, c.MaCN;
 GO
 
 DECLARE @Tu DATE = '2026-06-01', @Den DATE = '2026-07-01';
 PRINT N'=== KT-06 Optim-3 ===';
-SELECT lh.MaHLV,
-       dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)) AS MaCN,
-       COUNT(*) AS SoBuoi
-FROM dbo.LichHenPT_V5Bench AS lh
-WHERE lh.TrangThai = N'Đã hoàn thành'
-  AND lh.ThoiGianBatDau >= @Tu
-  AND lh.ThoiGianBatDau <  @Den
-GROUP BY lh.MaHLV,
-         dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE))
-ORDER BY lh.MaHLV, MaCN;
+;WITH TheoNgay AS (
+    SELECT lh.MaHLV,
+           CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
+           COUNT(*) AS SoBuoiNgay
+    FROM dbo.LichHenPT_V5Bench AS lh
+    WHERE lh.TrangThai = N'Đã hoàn thành'
+      AND lh.ThoiGianBatDau >= @Tu
+      AND lh.ThoiGianBatDau <  @Den
+    GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
+)
+SELECT t.MaHLV,
+       c.MaCN,
+       SUM(t.SoBuoiNgay) AS SoBuoi
+FROM TheoNgay AS t
+JOIN dbo.LichSuCongTac AS c
+  ON c.MaNV = t.MaHLV
+ AND c.NgayBatDau <= t.NgayDay
+ AND (c.NgayKetThuc IS NULL OR c.NgayKetThuc >= t.NgayDay)
+GROUP BY t.MaHLV, c.MaCN
+ORDER BY t.MaHLV, c.MaCN;
 GO
 
 SET STATISTICS IO OFF;
@@ -188,7 +304,7 @@ SET STATISTICS TIME OFF;
 GO
 
 /* ---------------------------------------------------------------------
-   5) Kiem chung dung sai: lech CN Baseline vs Sau (RB-21)
+   6) Kiem chung dung sai: lech CN Baseline vs Sau (RB-21)
    --------------------------------------------------------------------- */
 PRINT N'== [KT-06] CAC NHOM LECH CHI NHANH GIUA BASELINE VA SAU (RB-21) ==';
 ;WITH base AS (
@@ -198,16 +314,25 @@ PRINT N'== [KT-06] CAC NHOM LECH CHI NHANH GIUA BASELINE VA SAU (RB-21) ==';
       AND lh.ThoiGianBatDau >= '2026-06-01'
       AND lh.ThoiGianBatDau <  '2026-07-01'
     GROUP BY lh.MaHLV, lh.MaCN
-), sau AS (
+), theo_ngay AS (
     SELECT lh.MaHLV,
-           dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)) AS MaCN,
-           COUNT(*) AS SoBuoi
+           CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
+           COUNT(*) AS SoBuoiNgay
     FROM dbo.LichHenPT_V5Bench AS lh
     WHERE lh.TrangThai = N'Đã hoàn thành'
       AND lh.ThoiGianBatDau >= '2026-06-01'
       AND lh.ThoiGianBatDau <  '2026-07-01'
-    GROUP BY lh.MaHLV,
-             dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE))
+    GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
+), sau AS (
+    SELECT t.MaHLV,
+           c.MaCN,
+           SUM(t.SoBuoiNgay) AS SoBuoi
+    FROM theo_ngay AS t
+    JOIN dbo.LichSuCongTac AS c
+      ON c.MaNV = t.MaHLV
+     AND c.NgayBatDau <= t.NgayDay
+     AND (c.NgayKetThuc IS NULL OR c.NgayKetThuc >= t.NgayDay)
+    GROUP BY t.MaHLV, c.MaCN
 )
 SELECT b.MaHLV,
        b.MaCN AS MaCN_Baseline, b.SoBuoi AS SoBuoi_Baseline,
@@ -219,19 +344,28 @@ ORDER BY b.MaHLV;
 GO
 
 /* ---------------------------------------------------------------------
-   6) Doi chieu ket qua Sau voi HoaHongPT (RB-26/28) + mau TongHoaHong
+   7) Doi chieu ket qua Sau voi HoaHongPT (RB-26/28) + mau TongHoaHong
    --------------------------------------------------------------------- */
 PRINT N'== [RB-26/28] SO DONG HoaHongPT LECH VOI KET QUA SAU (phai = 0) ==';
-;WITH sau AS (
+;WITH theo_ngay AS (
     SELECT lh.MaHLV,
-           dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)) AS MaCN,
-           COUNT(*) AS SoBuoi
+           CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
+           COUNT(*) AS SoBuoiNgay
     FROM dbo.LichHenPT_V5Bench AS lh
     WHERE lh.TrangThai = N'Đã hoàn thành'
       AND lh.ThoiGianBatDau >= '2026-06-01'
       AND lh.ThoiGianBatDau <  '2026-07-01'
-    GROUP BY lh.MaHLV,
-             dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE))
+    GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
+), sau AS (
+    SELECT t.MaHLV,
+           c.MaCN,
+           SUM(t.SoBuoiNgay) AS SoBuoi
+    FROM theo_ngay AS t
+    JOIN dbo.LichSuCongTac AS c
+      ON c.MaNV = t.MaHLV
+     AND c.NgayBatDau <= t.NgayDay
+     AND (c.NgayKetThuc IS NULL OR c.NgayKetThuc >= t.NgayDay)
+    GROUP BY t.MaHLV, c.MaCN
 )
 SELECT COUNT(*) AS SoDongLech
 FROM sau AS s
