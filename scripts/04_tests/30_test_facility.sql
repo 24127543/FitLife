@@ -40,6 +40,38 @@ SELECT @NgayBatDauTest = NgayBatDau
 FROM dbo.LichSuCongTac
 WHERE MaNV = 1 AND NgayKetThuc IS NULL;
 
+DECLARE @DaThayDoiTest BIT,
+        @MaCNHienTaiTest INT,
+        @NgaySauBatDauTest DATE;
+
+BEGIN TRANSACTION;
+    EXEC dbo.sp_DieuChuyenNhanVien
+         @MaNV = 61,
+         @MaCNMoi = 2,
+         @NgayApDung = '2026-06-01',
+         @DaThayDoi = @DaThayDoiTest OUTPUT;
+    IF @DaThayDoiTest <> 1
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51005, N'Test DM-10 failed: valid transfer did not report a change.', 1;
+    END;
+    ROLLBACK TRANSACTION;
+PRINT N'PASS DM-10: valid transfer reports a change.';
+
+SELECT @MaCNHienTaiTest = MaCN,
+       @NgaySauBatDauTest = DATEADD(DAY, 1, NgayBatDau)
+FROM dbo.LichSuCongTac
+WHERE MaNV = 2 AND NgayKetThuc IS NULL;
+
+EXEC dbo.sp_DieuChuyenNhanVien
+     @MaNV = 2,
+     @MaCNMoi = @MaCNHienTaiTest,
+     @NgayApDung = @NgaySauBatDauTest,
+     @DaThayDoi = @DaThayDoiTest OUTPUT;
+IF @DaThayDoiTest <> 0
+    THROW 51004, N'Test DM-10 failed: same-branch transfer reported a change.', 1;
+PRINT N'PASS DM-10: same-branch transfer reports no change.';
+
 BEGIN TRANSACTION;
     UPDATE dbo.ChiNhanh
     SET TrangThai = N'Ngừng hoạt động'

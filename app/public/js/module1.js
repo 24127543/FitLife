@@ -15,48 +15,78 @@ function kyFromForm() {
   return { thang: Number(document.getElementById('kyThang').value), nam: Number(document.getElementById('kyNam').value) };
 }
 
+function showM1Error(el, err) {
+  const message = err?.data?.error || err?.message || String(err);
+  const friendlyMessages = [
+    [/RB-03\/14:|RB-03\/09:/, 'Chi nhánh này hiện không hoạt động. Chọn chi nhánh khác.'],
+    [/RB-09: MaNV khong ton tai/i, 'Không tìm thấy nhân viên này. Kiểm tra lại mã nhân viên.'],
+    [/RB-09: MaCNMoi khong ton tai/i, 'Không tìm thấy chi nhánh này. Kiểm tra lại mã chi nhánh.'],
+    [/RB-08\/18:/, 'Nhân viên này hiện không có nơi làm việc để chuyển.'],
+    [/RB-15: Ngày hiệu lực phải sau/i, 'Ngày bắt đầu mới phải sau ngày bắt đầu công việc hiện tại.'],
+    [/RB-15: Ngày hiệu lực không được/i, 'Ngày bắt đầu không được nằm trong tương lai.'],
+    [/RB-16: Không được điều chuyển/i, 'Không thể chuyển nhân viên trong tháng đã xác nhận.'],
+    [/RB-18: HLV con lich PT/i, 'Chưa thể chuyển nhân viên vì còn lịch huấn luyện đã đặt.'],
+    [/RB-16\/29:|RB-29:/, 'Tháng này đã được xác nhận nên không thể thay đổi.'],
+    [/RB-23: Thang\/Nam/i, 'Tháng hoặc năm chưa hợp lệ.'],
+    [/RB-23: Ky hoa hong chua ton tai/i, 'Chưa có dữ liệu cho tháng này.'],
+    [/RB-25:/, 'Chưa có mức hoa hồng áp dụng cho tháng này.'],
+    [/RB-24\/27:/, 'Mức hoa hồng đã lưu không thể sửa hoặc xóa.'],
+    [/Violation of UNIQUE KEY constraint/i, 'Đã có mức hoa hồng bắt đầu từ ngày này. Hãy chọn ngày khác.'],
+  ];
+  const friendly = friendlyMessages.find(([pattern]) => pattern.test(message))?.[1];
+  if (friendly) showMsg(el, friendly, 'err');
+  else showErr(el, err);
+}
+
 async function loadMetaM1() {
   try {
     const data = await api('/api/meta');
     renderTable(document.getElementById('rateTable'), data.mucHoaHong, {
-      labels: { NgayApDung: 'Ngày áp dụng', SoTien: 'Số tiền/buổi' },
-      empty: 'Chưa có mức hoa hồng.',
+      labels: { NgayApDung: 'Áp dụng từ ngày', SoTien: 'Hoa hồng mỗi buổi (đồng)' },
+      empty: 'Chưa có mức hoa hồng nào.',
     });
     if (data.mucHoaHong?.[0]?.NgayApDung) {
       document.getElementById('rateTestDate').value = String(data.mucHoaHong[0].NgayApDung).slice(0, 10);
     }
   } catch (err) {
-    showErr(document.getElementById('rateTable'), err);
+    showM1Error(document.getElementById('rateTable'), err);
   }
 }
 
 // DM-09: Tra cứu chi nhánh công tác tại ngày D (KB-08/V5, KT-06)
 async function runLookup(maNV, ngay) {
   const el = document.getElementById('lookupResult');
-  showMsg(el, 'Đang tra cứu...');
+  showMsg(el, 'Đang tìm thông tin...');
   try {
     const data = await api(`/api/m1/lich-su-cong-tac?maNV=${encodeURIComponent(maNV)}&ngay=${encodeURIComponent(ngay)}`);
     const maCN = data.maCNTaiNgay === null
-      ? '<span class="muted">NULL (không có bản công tác chứa ngày này)</span>'
-      : `<strong class="hl-inline">CN ${esc(data.maCNTaiNgay)}</strong>`;
-    let html = `<div class="msg ok">MaNV <strong>${esc(data.maNV)}</strong> tại ngày <strong>${esc(data.ngay)}</strong> → MaCN công tác: ${maCN} <span class="muted">(fn_XacDinhChiNhanhTaiNgay)</span></div>`;
-    html += `<div class="subhead">Lịch sử công tác</div>`;
+      ? 'chưa có thông tin nơi làm việc'
+      : `Chi nhánh ${esc(data.maCNTaiNgay)}`;
+    const displayRows = data.lichSu.map((r) => ({
+      MaNV: r.MaNV,
+      HoTen: r.HoTen,
+      MaCN: r.MaCN,
+      TenCN: r.TenCN,
+      NgayBatDau: fmtDate(r.NgayBatDau),
+      NgayKetThuc: r.NgayKetThuc ? fmtDate(r.NgayKetThuc) : 'Hiện tại',
+      TinhTrang: r.TinhTrang === 'Đang mở' ? 'Đang làm việc' : 'Đã kết thúc',
+      _active: String(data.ngay) >= String(r.NgayBatDau).slice(0, 10)
+        && String(data.ngay) <= (r.NgayKetThuc ? String(r.NgayKetThuc).slice(0, 10) : '9999-12-31'),
+    }));
+    let html = `<div class="msg ok">Nhân viên số <strong>${esc(data.maNV)}</strong>, ngày <strong>${esc(fmtDate(data.ngay))}</strong>: ${maCN}.</div>`;
+    html += `<div class="subhead">Các nơi làm việc đã ghi nhận</div>`;
     el.innerHTML = html;
     const tableDiv = document.createElement('div');
     el.appendChild(tableDiv);
-    renderTable(tableDiv, data.lichSu, {
-      labels: { MaNV: 'MaNV', HoTen: 'Họ tên', MaCN: 'MaCN', TenCN: 'Tên CN', NgayBatDau: 'Ngày bắt đầu', NgayKetThuc: 'Ngày kết thúc', TinhTrang: 'Tình trạng' },
-      rowClass: (r) => {
-        const d = String(data.ngay);
-        const start = String(r.NgayBatDau).slice(0, 10);
-        const end = r.NgayKetThuc ? String(r.NgayKetThuc).slice(0, 10) : '9999-12-31';
-        return (d >= start && d <= end) ? 'hl' : '';
-      },
-      empty: 'NV này chưa có lịch sử công tác.',
+    renderTable(tableDiv, displayRows, {
+      columns: ['MaNV', 'HoTen', 'MaCN', 'TenCN', 'NgayBatDau', 'NgayKetThuc', 'TinhTrang'],
+      labels: { MaNV: 'Mã nhân viên', HoTen: 'Họ tên', MaCN: 'Mã chi nhánh', TenCN: 'Chi nhánh', NgayBatDau: 'Từ ngày', NgayKetThuc: 'Đến ngày', TinhTrang: 'Tình trạng' },
+      rowClass: (r) => r._active ? 'hl' : '',
+      empty: 'Chưa có nơi làm việc nào được ghi nhận.',
     });
     return data;
   } catch (err) {
-    showErr(el, err);
+    showM1Error(el, err);
   }
 }
 async function handleLookup(e) {
@@ -71,20 +101,28 @@ async function handleTransfer(e) {
   const el = document.getElementById('transferResult');
   const btn = e.submitter;
   setBusy(btn, true, 'Đang chạy...');
-  showMsg(el, 'Đang thực hiện điều chuyển (sp_DieuChuyenNhanVien)...');
+  showMsg(el, 'Đang lưu thay đổi...');
   const body = formDataObj(e.target);
   try {
     const data = await api('/api/m1/dieu-chuyen', { method: 'POST', body: JSON.stringify(body) });
-    let html = `<div class="msg ok">${esc(data.message)}</div><div class="subhead">5 bản ghi công tác gần nhất sau điều chuyển</div>`;
+    let html = `<div class="msg ok">${esc(data.message)}</div><div class="subhead">Nơi làm việc gần đây</div>`;
     el.innerHTML = html;
     const tableDiv = document.createElement('div');
     el.appendChild(tableDiv);
-    renderTable(tableDiv, data.lichSuSau, {
-      labels: { MaNV: 'MaNV', MaCN: 'MaCN', NgayBatDau: 'Ngày bắt đầu', NgayKetThuc: 'Ngày kết thúc' },
-      rowClass: (r) => r.NgayKetThuc === null ? 'good' : '',
+    const displayRows = data.lichSuSau.map((r) => ({
+      MaNV: r.MaNV,
+      MaCN: r.MaCN,
+      NgayBatDau: fmtDate(r.NgayBatDau),
+      NgayKetThuc: r.NgayKetThuc ? fmtDate(r.NgayKetThuc) : 'Hiện tại',
+      _current: r.NgayKetThuc === null,
+    }));
+    renderTable(tableDiv, displayRows, {
+      columns: ['MaNV', 'MaCN', 'NgayBatDau', 'NgayKetThuc'],
+      labels: { MaNV: 'Mã nhân viên', MaCN: 'Mã chi nhánh', NgayBatDau: 'Từ ngày', NgayKetThuc: 'Đến ngày' },
+      rowClass: (r) => r._current ? 'good' : '',
     });
   } catch (err) {
-    showErr(el, err);
+    showM1Error(el, err);
   } finally {
     setBusy(btn, false);
   }
@@ -99,29 +137,29 @@ async function handleAddRate(e) {
     const data = await api('/api/m1/muc-hoa-hong', { method: 'POST', body: JSON.stringify(formDataObj(e.target)) });
     showMsg(el, data.message, 'ok');
     await loadMetaM1();
-  } catch (err) { showErr(el, err); }
+  } catch (err) { showM1Error(el, err); }
 }
 async function handleRateUpdate() {
   const el = document.getElementById('rateResult');
-  showMsg(el, 'Đang thử UPDATE (kỳ vọng bị TRG_MucHoaHongPT_AppendOnly chặn)...');
+  showMsg(el, 'Đang thử sửa mức đã lưu...');
   try {
     const data = await api('/api/m1/muc-hoa-hong/demo-update', {
       method: 'POST',
       body: JSON.stringify({ ngayApDung: document.getElementById('rateTestDate').value, soTienMoi: document.getElementById('rateTestMoney').value })
     });
     showMsg(el, data.message, 'ok');
-  } catch (err) { showErr(el, err); }
+  } catch (err) { showM1Error(el, err); }
 }
 async function handleRateDelete() {
   const el = document.getElementById('rateResult');
-  showMsg(el, 'Đang thử DELETE (kỳ vọng bị TRG_MucHoaHongPT_AppendOnly chặn)...');
+  showMsg(el, 'Đang thử xóa mức đã lưu...');
   try {
     const data = await api('/api/m1/muc-hoa-hong/demo-delete', {
       method: 'POST',
       body: JSON.stringify({ ngayApDung: document.getElementById('rateTestDate').value })
     });
     showMsg(el, data.message, 'ok');
-  } catch (err) { showErr(el, err); }
+  } catch (err) { showM1Error(el, err); }
 }
 
 // Hoa hồng theo kỳ
@@ -131,12 +169,12 @@ async function handleTinhKy() {
   const { thang, nam } = kyFromForm();
   const btn = document.getElementById('btnTinh');
   setBusy(btn, true);
-  showMsg(el, `Đang tính hoa hồng kỳ ${thang}/${nam} (DM-11, sp_TinhHoaHongPT)...`);
+  showMsg(el, `Đang tính hoa hồng tháng ${thang}/${nam}...`);
   try {
     const data = await api('/api/m1/tinh-hoa-hong', { method: 'POST', body: JSON.stringify({ thang, nam }) });
     showMsg(el, data.message, 'ok');
     await handleXemKy();
-  } catch (err) { showErr(el, err); }
+  } catch (err) { showM1Error(el, err); }
   finally { setBusy(btn, false); }
 }
 
@@ -145,33 +183,34 @@ async function handleXemKy() {
   const summaryEl = document.getElementById('kySummary');
   const tableEl = document.getElementById('kyTable');
   const { thang, nam } = kyFromForm();
-  showMsg(el, `Đang tải hoa hồng kỳ ${thang}/${nam}...`);
+  showMsg(el, `Đang tải kết quả tháng ${thang}/${nam}...`);
   try {
     const data = await api(`/api/m1/hoa-hong?thang=${thang}&nam=${nam}`);
     const ky = data.ky;
     if (!ky) {
-      showMsg(el, `Không tìm thấy kỳ ${thang}/${nam} trong KyHoaHong.`, 'err');
+      showMsg(el, `Chưa có kết quả cho tháng ${thang}/${nam}.`, 'err');
       summaryEl.innerHTML = ''; tableEl.innerHTML = '';
       return null;
     }
-    const badge = ky.TrangThai === 'Đã chốt' ? '<span class="badge err">Đã chốt</span>' : '<span class="badge ok">Chưa chốt</span>';
-    el.innerHTML = `<div class="msg ok">Kỳ <strong>${esc(ky.Thang)}/${esc(ky.Nam)}</strong> — Trạng thái: ${badge} — Ngày áp dụng mức: <code>${esc(String(ky.NgayApDung).slice(0,10))}</code></div>`;
-    const statKy = document.getElementById('statKy'); if (statKy) statKy.textContent = ky.TrangThai;
-    const statKySub = document.getElementById('statKySub'); if (statKySub) statKySub.textContent = `Kỳ ${ky.Thang}/${ky.Nam}`;
+    const daXacNhan = ky.TrangThai === 'Đã chốt';
+    const badge = daXacNhan ? '<span class="badge err">Đã xác nhận</span>' : '<span class="badge ok">Chưa xác nhận</span>';
+    el.innerHTML = `<div class="msg ok">Tháng <strong>${esc(ky.Thang)}/${esc(ky.Nam)}</strong> — Tình trạng: ${badge} — Mức hoa hồng áp dụng từ ${esc(fmtDate(ky.NgayApDung))}.</div>`;
+    const statKy = document.getElementById('statKy'); if (statKy) statKy.textContent = daXacNhan ? 'Đã xác nhận' : 'Chưa xác nhận';
+    const statKySub = document.getElementById('statKySub'); if (statKySub) statKySub.textContent = `Tháng ${ky.Thang}/${ky.Nam}`;
     const s = data.summary || {};
     summaryEl.innerHTML = `<div class="kv">
-      <div class="k">Số dòng HoaHongPT</div><div><strong>${esc(s.SoDong ?? 0)}</strong></div>
+      <div class="k">Số huấn luyện viên được tính</div><div><strong>${esc(s.SoDong ?? 0)}</strong></div>
       <div class="k">Tổng số buổi</div><div><strong>${esc(Number(s.TongSoBuoi||0).toLocaleString('vi-VN'))}</strong></div>
       <div class="k">Tổng tiền hoa hồng</div><div><strong>${esc(Number(s.TongTien||0).toLocaleString('vi-VN'))}</strong></div>
     </div>`;
     renderTable(tableEl, data.rows, {
-      labels: { MaNV: 'MaHLV', HoTen: 'Họ tên', MaCN: 'MaCN', TenCN: 'Tên CN', Thang: 'Tháng', Nam: 'Năm', SoBuoi: 'Số buổi', SoTienMotBuoi: 'Số tiền/buổi', TongHoaHong: 'Tổng hoa hồng' },
+      labels: { MaNV: 'Mã huấn luyện viên', HoTen: 'Họ tên', MaCN: 'Mã chi nhánh', TenCN: 'Chi nhánh', Thang: 'Tháng', Nam: 'Năm', SoBuoi: 'Số buổi', SoTienMotBuoi: 'Hoa hồng mỗi buổi', TongHoaHong: 'Tổng tiền hoa hồng' },
       rowClass: (r) => Number(r.MaNV) === 1 ? 'hl' : '',
-      empty: 'Chưa có dữ liệu hoa hồng cho kỳ này. Bấm "Tính hoa hồng" để tạo dữ liệu.',
+      empty: 'Chưa có kết quả cho tháng này. Chọn "Tính hoa hồng" để tạo kết quả.',
     });
     return data;
   } catch (err) {
-    showErr(el, err); summaryEl.innerHTML = ''; tableEl.innerHTML = '';
+    showM1Error(el, err); summaryEl.innerHTML = ''; tableEl.innerHTML = '';
   }
 }
 
@@ -179,26 +218,26 @@ async function handleXemKy() {
 async function handleChotKy() {
   const el = document.getElementById('kyResult');
   const { thang, nam } = kyFromForm();
-  if (!confirm(`Chốt kỳ ${thang}/${nam}? (DM-13) Kỳ đã chốt sẽ bị TRG_KyHoaHong_KhoaKyChot khóa (không sửa/xóa/tính lại).`)) return;
-  showMsg(el, `Đang chốt kỳ ${thang}/${nam} (DM-13, sp_ChotKyHoaHong)...`);
+  if (!confirm(`Xác nhận hoa hồng tháng ${thang}/${nam}? Sau khi xác nhận, không thể tính lại hoặc xóa kết quả.`)) return;
+  showMsg(el, `Đang xác nhận tháng ${thang}/${nam}...`);
   try {
     const data = await api('/api/m1/chot-ky', { method: 'POST', body: JSON.stringify({ thang, nam }) });
     showMsg(el, data.message, 'ok');
     await handleXemKy();
-  } catch (err) { showErr(el, err); }
+  } catch (err) { showM1Error(el, err); }
 }
 
 // DM-12: Xóa kết quả hoa hồng kỳ chưa chốt
 async function handleXoaKy() {
   const el = document.getElementById('kyResult');
   const { thang, nam } = kyFromForm();
-  if (!confirm(`Xóa HoaHongPT của kỳ ${thang}/${nam}? (DM-12) Chỉ thành công khi kỳ CHƯA chốt.`)) return;
-  showMsg(el, `Đang xóa HoaHongPT kỳ ${thang}/${nam} (DM-12)...`);
+  if (!confirm(`Xóa toàn bộ kết quả hoa hồng tháng ${thang}/${nam}? Chỉ có thể xóa tháng chưa được xác nhận.`)) return;
+  showMsg(el, `Đang xóa kết quả tháng ${thang}/${nam}...`);
   try {
     const data = await api(`/api/m1/hoa-hong?thang=${thang}&nam=${nam}`, { method: 'DELETE' });
     showMsg(el, data.message, 'ok');
     await handleXemKy();
-  } catch (err) { showErr(el, err); }
+  } catch (err) { showM1Error(el, err); }
 }
 
 // Đối soát
@@ -206,7 +245,7 @@ function buildSqlText(mode, table, tu, den) {
   if (mode === 'baseline') {
     return `-- Baseline (sai RB-21): gán theo lh.MaCN\nSELECT lh.MaHLV, lh.MaCN, COUNT(*) AS SoBuoi\nFROM dbo.${table} AS lh\nWHERE lh.TrangThai = N'Đã hoàn thành'\n  AND lh.ThoiGianBatDau >= '${tu}'\n  AND lh.ThoiGianBatDau <  '${den}'\nGROUP BY lh.MaHLV, lh.MaCN\nORDER BY lh.MaHLV, lh.MaCN;`;
   }
-  return `-- Sau tối ưu (đúng RB-21): CN tại ngày dạy\nSELECT lh.MaHLV,\n       dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)) AS MaCN,\n       COUNT(*) AS SoBuoi\nFROM dbo.${table} AS lh\nWHERE lh.TrangThai = N'Đã hoàn thành'\n  AND lh.ThoiGianBatDau >= '${tu}'\n  AND lh.ThoiGianBatDau <  '${den}'\nGROUP BY lh.MaHLV,\n         dbo.fn_XacDinhChiNhanhTaiNgay(lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE))\nORDER BY lh.MaHLV, MaCN;`;
+  return `-- Sau tối ưu (đúng RB-21): gom HLV/ngày rồi JOIN lịch sử công tác\n;WITH TheoNgay AS (\n    SELECT lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay, COUNT(*) AS SoBuoiNgay\n    FROM dbo.${table} AS lh\n    WHERE lh.TrangThai = N'Đã hoàn thành'\n      AND lh.ThoiGianBatDau >= '${tu}' AND lh.ThoiGianBatDau < '${den}'\n    GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)\n)\nSELECT t.MaHLV, c.MaCN, SUM(t.SoBuoiNgay) AS SoBuoi\nFROM TheoNgay AS t\nJOIN dbo.LichSuCongTac AS c\n  ON c.MaNV = t.MaHLV\n AND c.NgayBatDau <= t.NgayDay\n AND (c.NgayKetThuc IS NULL OR c.NgayKetThuc >= t.NgayDay)\nGROUP BY t.MaHLV, c.MaCN\nORDER BY t.MaHLV, c.MaCN;`;
 }
 
 async function runKT06(tu, den, thang, nam) {
@@ -216,7 +255,7 @@ async function runKT06(tu, den, thang, nam) {
   const cmpEl = document.getElementById('kt06Compare');
   const btn = document.getElementById('btnRunKT06');
   setBusy(btn, true, 'Đang chạy...');
-  showMsg(el, 'Đang chạy KT-06 (baseline + tối ưu + đối soát HoaHongPT)...');
+  showMsg(el, 'Đang so sánh kết quả...');
   baseEl.innerHTML = ''; optEl.innerHTML = ''; cmpEl.innerHTML = '';
   try {
     const data = await api(`/api/m1/kt06/compare?tu=${encodeURIComponent(tu)}&den=${encodeURIComponent(den)}&thang=${encodeURIComponent(thang)}&nam=${encodeURIComponent(nam)}`);
@@ -227,43 +266,68 @@ async function runKT06(tu, den, thang, nam) {
     const hlv1Base = c.hlv1.baseline.map(x => `CN ${x.MaCN} (${x.SoBuoi} buổi)`).join(', ') || 'không có';
     const hlv1Opt = c.hlv1.optimized.map(x => `CN ${x.MaCN} (${x.SoBuoi} buổi)`).join(', ') || 'không có';
     const ok = c.soDongLech === 0;
-    const sameAsBad = c.baselineVsOptimized.onlyInA.length === 0 && c.baselineVsOptimized.onlyInB.length === 0;
+    const differentGroups = c.baselineVsOptimized.onlyInA.length + c.baselineVsOptimized.onlyInB.length;
     el.innerHTML = `<div class="msg ${ok ? 'ok' : 'err'}">
-      <strong>Kết luận:</strong> HLV 1 đổi CN 1→2 từ <code>2026-07-01</code> nên các buổi tháng 6/2026 phải thuộc <strong>CN 1</strong>.<br/>
-      Baseline (lấy <code>lh.MaCN</code>) gán: <strong>${esc(hlv1Base)}</strong> ${sameAsBad ? '' : '→ <span class="bad-text">SAI RB-21</span>'}.<br/>
-      Sau tối ưu (hàm tại ngày dạy) gán: <strong>${esc(hlv1Opt)}</strong> → <span class="good-text">ĐÚNG</span>.<br/>
-      SoDongLech (tối ưu vs HoaHongPT kỳ ${esc(thang)}/${esc(nam)}) = <strong>${esc(c.soDongLech)}</strong> ${ok ? '✓' : '✗'}.
-      <span class="muted">(Bảng nguồn: ${esc(data.bookingTable)}, ${esc(data.baseline.rowCount)} dòng)</span>
+      <strong>Kết quả:</strong> Huấn luyện viên số 1 chuyển từ chi nhánh 1 sang chi nhánh 2 từ ngày 16/06/2026.<br/>
+      Theo chi nhánh trên lịch hẹn: <strong>${esc(hlv1Base)}</strong>.<br/>
+      Theo nơi làm việc trong ngày tập: <strong>${esc(hlv1Opt)}</strong>.<br/>
+      ${ok ? 'Kết quả khớp với hoa hồng đã lưu.' : `Có ${esc(c.soDongLech)} dòng khác với hoa hồng đã lưu.`}
+      <span class="muted">Đã kiểm tra ${esc(data.baseline.rowCount)} lịch hẹn.</span>
     </div>`;
     const statRows = document.getElementById('statRows'); if (statRows) statRows.textContent = data.optimized.rowCount;
-    const statRowsSub = document.getElementById('statRowsSub'); if (statRowsSub) statRowsSub.textContent = `Kỳ ${thang}/${nam} · SoDongLech ${c.soDongLech}`;
+    const statRowsSub = document.getElementById('statRowsSub'); if (statRowsSub) statRowsSub.textContent = `Tháng ${thang}/${nam} · Khác biệt: ${c.soDongLech}`;
     const b1 = document.getElementById('statHLV1Base'); if (b1) b1.textContent = hlv1Base || '-';
     const o1 = document.getElementById('statHLV1Opt'); if (o1) o1.textContent = hlv1Opt || '-';
 
     renderTable(baseEl, data.baseline.rows, {
-      labels: { MaHLV: 'MaHLV', MaCN: 'MaCN (lịch hẹn)', SoBuoi: 'Số buổi' },
+      labels: { MaHLV: 'Mã huấn luyện viên', MaCN: 'Chi nhánh trên lịch hẹn', SoBuoi: 'Số buổi' },
       rowClass: (r) => Number(r.MaHLV) === 1 ? 'hl-bad' : '',
       empty: 'Không có dòng.'
     });
     renderTable(optEl, data.optimized.rows, {
-      labels: { MaHLV: 'MaHLV', MaCN: 'MaCN (tại ngày dạy)', SoBuoi: 'Số buổi' },
+      labels: { MaHLV: 'Mã huấn luyện viên', MaCN: 'Chi nhánh trong ngày tập', SoBuoi: 'Số buổi' },
       rowClass: (r) => Number(r.MaHLV) === 1 ? 'good' : '',
       empty: 'Không có dòng.'
     });
 
-    const rows = [
-      { muc: 'Baseline rows', giaTri: data.baseline.rowCount },
-      { muc: 'Optimized rows', giaTri: data.optimized.rowCount },
-      { muc: 'HoaHongPT rows (kỳ)', giaTri: data.hoaHong.rowCount },
-      { muc: 'SoDongLech (optimized vs HoaHongPT)', giaTri: c.soDongLech },
-      { muc: 'Baseline khác Optimized (chỉ ở baseline)', giaTri: c.baselineVsOptimized.onlyInA.join('; ') || '(không)' },
-      { muc: 'Baseline khác Optimized (chỉ ở optimized)', giaTri: c.baselineVsOptimized.onlyInB.join('; ') || '(không)' },
-      { muc: 'Logical reads (baseline, 3 lần)', giaTri: '590 / 590 / 590' },
-      { muc: 'Logical reads (optimized, 3 lần)', giaTri: '17 / 17 / 17 (~35x ít hơn)' },
+    const benchmarkRows = [
+      ...data.measured.baseline.elapsedMs.map((elapsedMs, i) => ({
+        label: `Theo lịch hẹn - ${i + 1}`,
+        elapsedMs,
+        cpuMs: data.measured.baseline.cpuMs[i],
+        logicalReads: data.measured.baseline.logicalReads[i],
+        physicalReads: data.measured.baseline.physicalReads[i],
+        rows: data.measured.baseline.rows[i],
+      })),
+      ...data.measured.optimized.elapsedMs.map((elapsedMs, i) => ({
+        label: `Theo ngày làm việc - ${i + 1}`,
+        elapsedMs,
+        cpuMs: data.measured.optimized.cpuMs[i],
+        logicalReads: data.measured.optimized.logicalReads[i],
+        physicalReads: data.measured.optimized.physicalReads[i],
+        rows: data.measured.optimized.rows[i],
+      })),
     ];
-    renderTable(cmpEl, rows, { labels: { muc: 'Mục', giaTri: 'Giá trị' } });
+    document.getElementById('kt06Benchmark').innerHTML = benchmarkRows.map((r, i) =>
+      `<tr${i >= 3 ? ' class="good"' : ''}><td>${esc(r.label)}</td><td>${esc(r.elapsedMs)}</td><td>${esc(r.cpuMs)}</td><td>${esc(r.logicalReads)}</td><td>${esc(r.physicalReads)}</td><td>${esc(r.rows)}</td></tr>`
+    ).join('');
+
+    const readsImprovement = (
+      data.measured.baseline.logicalReads[0] /
+      data.measured.optimized.logicalReads[0]
+    ).toFixed(1);
+    const rows = [
+      { muc: 'Nhóm kết quả theo lịch hẹn', giaTri: data.baseline.rowCount },
+      { muc: 'Nhóm kết quả theo ngày làm việc', giaTri: data.optimized.rowCount },
+      { muc: 'Dòng hoa hồng đã lưu', giaTri: data.hoaHong.rowCount },
+      { muc: 'Dòng khác với hoa hồng đã lưu', giaTri: c.soDongLech },
+      { muc: 'Nhóm khác nhau giữa hai cách tính', giaTri: differentGroups },
+      { muc: 'Số lượt đọc dữ liệu theo lịch hẹn', giaTri: data.measured.baseline.logicalReads.join(' / ') },
+      { muc: 'Số lượt đọc dữ liệu theo ngày làm việc', giaTri: `${data.measured.optimized.logicalReads.join(' / ')} (khoảng ${readsImprovement} lần ít hơn)` },
+    ];
+    renderTable(cmpEl, rows, { labels: { muc: 'Thông tin', giaTri: 'Kết quả' } });
   } catch (err) {
-    showErr(el, err);
+    showM1Error(el, err);
   } finally {
     setBusy(btn, false);
   }
@@ -313,12 +377,12 @@ function wire() {
     runLookup(1, '2026-07-15');
   });
   document.getElementById('presetTransferValid')?.addEventListener('click', () => {
-    document.getElementById('transferMaNV').value = 2; document.getElementById('transferMaCNMoi').value = 2; document.getElementById('transferNgay').value = '2026-08-01';
-    showMsg(document.getElementById('transferResult'), 'Đã nạp preset hợp lệ (NV 2 → CN 2, 2026-08-01). Bấm "Điều chuyển" để chạy. Lưu ý: nếu đã chạy trước đó thì SP có thể báo trạng thái hiện tại.', 'info');
+    document.getElementById('transferMaNV').value = 61; document.getElementById('transferMaCNMoi').value = 2; document.getElementById('transferNgay').value = '2026-06-01';
+    showMsg(document.getElementById('transferResult'), 'Đã điền ví dụ chuyển nhân viên số 61 sang chi nhánh 2 từ ngày 01/06/2026. Bấm "Lưu thay đổi" để tiếp tục.', 'info');
   });
   document.getElementById('presetTransferInvalid')?.addEventListener('click', () => {
-    document.getElementById('transferMaNV').value = 1; document.getElementById('transferMaCNMoi').value = 2; document.getElementById('transferNgay').value = '2026-08-01';
-    showMsg(document.getElementById('transferResult'), 'Đã nạp preset lỗi (NV 1 đang ở CN 2). Bấm "Điều chuyển" để thấy lỗi RB từ SP.', 'info');
+    document.getElementById('transferMaNV').value = 61; document.getElementById('transferMaCNMoi').value = 2; document.getElementById('transferNgay').value = '2025-01-01';
+    showMsg(document.getElementById('transferResult'), 'Ví dụ này không thể lưu vì ngày bắt đầu không hợp lệ. Bấm "Lưu thay đổi" để xem thông báo.', 'info');
   });
   document.getElementById('btnPresetKT06')?.addEventListener('click', () => {
     const f = document.getElementById('formKT06');
@@ -343,8 +407,8 @@ function wire() {
 
   // image modal
   function captionFor(src) {
-    if (src.includes('baseline')) return 'Actual Execution Plan — Baseline KT-06 (Clustered Index Scan, logical reads 590).';
-    if (src.includes('optim')) return 'Actual Execution Plan — Sau tối ưu KT-06 (filtered index + LichSuCongTac, logical reads 17).';
+    if (src.includes('baseline')) return 'Sơ đồ tham khảo từ dữ liệu cũ; không phải kết quả của lần so sánh hiện tại.';
+    if (src.includes('optim')) return 'Sơ đồ tham khảo từ dữ liệu cũ; không phải kết quả của lần so sánh hiện tại.';
     return src;
   }
   document.querySelectorAll('.zoomable').forEach(img => {

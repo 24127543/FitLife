@@ -174,11 +174,13 @@ GO
 CREATE OR ALTER PROCEDURE dbo.sp_DieuChuyenNhanVien
     @MaNV       INT,
     @MaCNMoi    INT,
-    @NgayApDung DATE
+    @NgayApDung DATE,
+    @DaThayDoi  BIT = 0 OUTPUT
 AS
 BEGIN
     SET NOCOUNT ON;
     SET XACT_ABORT ON;
+    SET @DaThayDoi = 0;
 
     IF @MaNV IS NULL OR @MaCNMoi IS NULL OR @NgayApDung IS NULL
     BEGIN
@@ -272,6 +274,7 @@ BEGIN
         INSERT INTO dbo.LichSuCongTac (MaNV, NgayBatDau, MaCN, NgayKetThuc)
         VALUES (@MaNV, @NgayApDung, @MaCNMoi, NULL);
     COMMIT TRANSACTION;
+    SET @DaThayDoi = 1;
     RETURN 0;
 END;
 GO

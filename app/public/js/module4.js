@@ -1,4 +1,4 @@
-import { api, showMsg, showErr, setBusy, renderTable, formDataObj } from './common.js';
+import { showMsg } from './common.js';
 
 /**
  * WORKPLACE: app/public/js/module4.js
@@ -9,15 +9,10 @@ import { api, showMsg, showErr, setBusy, renderTable, formDataObj } from './comm
  * SQL gợi ý: scripts/02_programmability/20_procs_sales.sql, scripts/04_tests/20_test_sales.sql
  */
 export function initModule4() {
-  async function showInfo(panelId) {
+  function showInfo(panelId) {
     const el = document.getElementById(panelId);
     if (!el) return;
-    try {
-      const data = await api('/api/m4/_info');
-      showMsg(el, `Chưa cài đặt UI. Workplace: ${data.workplace.route} + ${data.workplace.ui}. Xem docs/Phan_cong_GĐ2.md.`, 'info');
-    } catch (err) {
-      showErr(el, err);
-    }
+    showMsg(el, 'Chức năng này đang được hoàn thiện.', 'info');
   }
 
   document.getElementById('btnM4InfoDm02')?.addEventListener('click', () => showInfo('m4Dm02Result'));
