@@ -395,10 +395,13 @@ BEGIN TRY
     DECLARE @HV_S11 INT = (SELECT MaHV FROM dbo.HoaDon WHERE MaHD = @MaHD);
     IF @HV_S11 IS NULL
         RAISERROR(N'FAIL: HoaDon phai gan MaHV moi dang ky.', 16, 1);
-    IF NOT EXISTS (SELECT 1 FROM dbo.HoiVien WHERE MaHV = @HV_S11 AND SDTHV = '0900002111' AND DiemTichLuy = 0)
-        RAISERROR(N'FAIL: thieu ho so HV moi.', 16, 1);
+    DECLARE @Diem_S11 INT = (SELECT GiaBan / 100000 FROM dbo.GoiDichVu WHERE MaGoi = @GoiGym);
+    IF NOT EXISTS (SELECT 1 FROM dbo.HoiVien WHERE MaHV = @HV_S11 AND SDTHV = '0900002111' AND DiemTichLuy = @Diem_S11)
+        RAISERROR(N'FAIL: thieu ho so HV moi hoac sai diem tich luy.', 16, 1);
     IF NOT EXISTS (SELECT 1 FROM dbo.LichSuHang WHERE MaHV = @HV_S11 AND MaHang = @HangSIL)
         RAISERROR(N'FAIL: thieu LichSuHang Silver.', 16, 1);
+    IF NOT EXISTS (SELECT 1 FROM dbo.LichSuDiem WHERE MaHD = @MaHD AND MaHV = @HV_S11 AND SoDiem = @Diem_S11)
+        RAISERROR(N'FAIL: thieu LichSuDiem tuong ung hoa don.', 16, 1);
     IF NOT EXISTS (SELECT 1 FROM dbo.GoiDaMua WHERE MaHD = @MaHD AND MaHV = @HV_S11)
         RAISERROR(N'FAIL: thieu GoiDaMua.', 16, 1);
     SET @Pass += 1; PRINT N'  PASS: S11';

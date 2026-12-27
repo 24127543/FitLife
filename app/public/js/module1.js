@@ -194,7 +194,7 @@ async function handleXemKy() {
     }
     const daXacNhan = ky.TrangThai === 'Đã chốt';
     const badge = daXacNhan ? '<span class="badge err">Đã xác nhận</span>' : '<span class="badge ok">Chưa xác nhận</span>';
-    el.innerHTML = `<div class="msg ok">Tháng <strong>${esc(ky.Thang)}/${esc(ky.Nam)}</strong> — Tình trạng: ${badge} — Mức hoa hồng áp dụng từ ${esc(fmtDate(ky.NgayApDung))}.</div>`;
+    el.innerHTML = `<div class="msg ok">Tháng <strong>${esc(ky.Thang)}/${esc(ky.Nam)}</strong> — Tình trạng: ${badge} — Thời điểm tính gần nhất: ${ky.NgayTinh ? esc(fmtDate(ky.NgayTinh)) : 'chưa có'}.</div>`;
     const statKy = document.getElementById('statKy'); if (statKy) statKy.textContent = daXacNhan ? 'Đã xác nhận' : 'Chưa xác nhận';
     const statKySub = document.getElementById('statKySub'); if (statKySub) statKySub.textContent = `Tháng ${ky.Thang}/${ky.Nam}`;
     const s = data.summary || {};
@@ -204,8 +204,8 @@ async function handleXemKy() {
       <div class="k">Tổng tiền hoa hồng</div><div><strong>${esc(Number(s.TongTien||0).toLocaleString('vi-VN'))}</strong></div>
     </div>`;
     renderTable(tableEl, data.rows, {
-      labels: { MaNV: 'Mã huấn luyện viên', HoTen: 'Họ tên', MaCN: 'Mã chi nhánh', TenCN: 'Chi nhánh', Thang: 'Tháng', Nam: 'Năm', SoBuoi: 'Số buổi', SoTienMotBuoi: 'Hoa hồng mỗi buổi', TongHoaHong: 'Tổng tiền hoa hồng' },
-      rowClass: (r) => Number(r.MaNV) === 1 ? 'hl' : '',
+      labels: { MaHLV: 'Mã huấn luyện viên', HoTen: 'Họ tên', MaCN: 'Mã chi nhánh', TenCN: 'Chi nhánh', Thang: 'Tháng', Nam: 'Năm', SoBuoiHoanThanh: 'Số buổi hoàn thành', MucHoaHongApDung: 'Mức hoa hồng áp dụng', TongHoaHong: 'Tổng tiền hoa hồng' },
+      rowClass: (r) => Number(r.MaHLV) === 1 ? 'hl' : '',
       empty: 'Chưa có kết quả cho tháng này. Chọn "Tính hoa hồng" để tạo kết quả.',
     });
     return data;
@@ -290,41 +290,51 @@ async function runKT06(tu, den, thang, nam) {
       empty: 'Không có dòng.'
     });
 
-    const benchmarkRows = [
-      ...data.measured.baseline.elapsedMs.map((elapsedMs, i) => ({
-        label: `Theo lịch hẹn - ${i + 1}`,
-        elapsedMs,
-        cpuMs: data.measured.baseline.cpuMs[i],
-        logicalReads: data.measured.baseline.logicalReads[i],
-        physicalReads: data.measured.baseline.physicalReads[i],
-        rows: data.measured.baseline.rows[i],
-      })),
-      ...data.measured.optimized.elapsedMs.map((elapsedMs, i) => ({
-        label: `Theo ngày làm việc - ${i + 1}`,
-        elapsedMs,
-        cpuMs: data.measured.optimized.cpuMs[i],
-        logicalReads: data.measured.optimized.logicalReads[i],
-        physicalReads: data.measured.optimized.physicalReads[i],
-        rows: data.measured.optimized.rows[i],
-      })),
-    ];
-    document.getElementById('kt06Benchmark').innerHTML = benchmarkRows.map((r, i) =>
-      `<tr${i >= 3 ? ' class="good"' : ''}><td>${esc(r.label)}</td><td>${esc(r.elapsedMs)}</td><td>${esc(r.cpuMs)}</td><td>${esc(r.logicalReads)}</td><td>${esc(r.physicalReads)}</td><td>${esc(r.rows)}</td></tr>`
-    ).join('');
+    const measured = data.measured && data.measured.baseline && data.measured.optimized ? data.measured : null;
+    let benchmarkRows = [];
+    if (measured) {
+      benchmarkRows = [
+        ...measured.baseline.elapsedMs.map((elapsedMs, i) => ({
+          label: `Theo lịch hẹn - ${i + 1}`,
+          elapsedMs,
+          cpuMs: measured.baseline.cpuMs[i],
+          logicalReads: measured.baseline.logicalReads[i],
+          physicalReads: measured.baseline.physicalReads[i],
+          rows: measured.baseline.rows[i],
+        })),
+        ...measured.optimized.elapsedMs.map((elapsedMs, i) => ({
+          label: `Theo ngày làm việc - ${i + 1}`,
+          elapsedMs,
+          cpuMs: measured.optimized.cpuMs[i],
+          logicalReads: measured.optimized.logicalReads[i],
+          physicalReads: measured.optimized.physicalReads[i],
+          rows: measured.optimized.rows[i],
+        })),
+      ];
+    }
+    document.getElementById('kt06Benchmark').innerHTML = benchmarkRows.length
+      ? benchmarkRows.map((r, i) =>
+          `<tr${i >= 3 ? ' class="good"' : ''}><td>${esc(r.label)}</td><td>${esc(r.elapsedMs)}</td><td>${esc(r.cpuMs)}</td><td>${esc(r.logicalReads)}</td><td>${esc(r.physicalReads)}</td><td>${esc(r.rows)}</td></tr>`
+        ).join('')
+      : `<tr><td colspan="6" class="muted">${esc(data.measured?.note || 'Chưa có số liệu đo IO/TIME.')}</td></tr>`;
 
-    const readsImprovement = (
-      data.measured.baseline.logicalReads[0] /
-      data.measured.optimized.logicalReads[0]
-    ).toFixed(1);
     const rows = [
       { muc: 'Nhóm kết quả theo lịch hẹn', giaTri: data.baseline.rowCount },
       { muc: 'Nhóm kết quả theo ngày làm việc', giaTri: data.optimized.rowCount },
       { muc: 'Dòng hoa hồng đã lưu', giaTri: data.hoaHong.rowCount },
       { muc: 'Dòng khác với hoa hồng đã lưu', giaTri: c.soDongLech },
       { muc: 'Nhóm khác nhau giữa hai cách tính', giaTri: differentGroups },
-      { muc: 'Số lượt đọc dữ liệu theo lịch hẹn', giaTri: data.measured.baseline.logicalReads.join(' / ') },
-      { muc: 'Số lượt đọc dữ liệu theo ngày làm việc', giaTri: `${data.measured.optimized.logicalReads.join(' / ')} (khoảng ${readsImprovement} lần ít hơn)` },
     ];
+    if (measured) {
+      const readsImprovement = (
+        measured.baseline.logicalReads[0] /
+        measured.optimized.logicalReads[0]
+      ).toFixed(1);
+      rows.push(
+        { muc: 'Số lượt đọc dữ liệu theo lịch hẹn', giaTri: measured.baseline.logicalReads.join(' / ') },
+        { muc: 'Số lượt đọc dữ liệu theo ngày làm việc', giaTri: `${measured.optimized.logicalReads.join(' / ')} (khoảng ${readsImprovement} lần ít hơn)` },
+      );
+    }
     renderTable(cmpEl, rows, { labels: { muc: 'Thông tin', giaTri: 'Kết quả' } });
   } catch (err) {
     showM1Error(el, err);

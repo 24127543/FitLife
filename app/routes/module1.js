@@ -195,35 +195,32 @@ module.exports = function module1Routes({ getBookingTable }) {
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam)
         .query(
-          "SELECT Thang, Nam, TrangThai, NgayApDung FROM dbo.KyHoaHong WHERE Thang=@Thang AND Nam=@Nam;",
+          "SELECT Thang, Nam, TrangThai, NgayTinh FROM dbo.KyHoaHong WHERE Thang=@Thang AND Nam=@Nam;",
         );
 
       const rows = await pool
         .request()
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam).query(`
-        SELECT hh.MaNV, nv.HoTen, hh.MaCN, cn.TenCN, hh.Thang, hh.Nam, hh.SoBuoi,
-               m.SoTien AS SoTienMotBuoi,
-               CAST(hh.SoBuoi AS DECIMAL(18,0)) * m.SoTien AS TongHoaHong
+        SELECT hh.MaHLV, nv.HoTen, hh.MaCN, cn.TenCN, hh.Thang, hh.Nam,
+               hh.SoBuoiHoanThanh, hh.MucHoaHongApDung,
+               CAST(hh.SoBuoiHoanThanh AS DECIMAL(18,0)) * hh.MucHoaHongApDung AS TongHoaHong
         FROM dbo.HoaHongPT hh
-        JOIN dbo.HLV hlv ON hlv.MaNV = hh.MaNV
+        JOIN dbo.HLV hlv ON hlv.MaNV = hh.MaHLV
         JOIN dbo.NhanVien nv ON nv.MaNV = hlv.MaNV
         JOIN dbo.ChiNhanh cn ON cn.MaCN = hh.MaCN
         JOIN dbo.KyHoaHong ky ON ky.Thang = hh.Thang AND ky.Nam = hh.Nam
-        JOIN dbo.MucHoaHongPT m ON m.NgayApDung = ky.NgayApDung
         WHERE hh.Thang = @Thang AND hh.Nam = @Nam
-        ORDER BY hh.MaNV, hh.MaCN;`);
+        ORDER BY hh.MaHLV, hh.MaCN;`);
 
       const summary = await pool
         .request()
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam).query(`
         SELECT COUNT(*) AS SoDong,
-               COALESCE(SUM(hh.SoBuoi), 0) AS TongSoBuoi,
-               COALESCE(SUM(CAST(hh.SoBuoi AS DECIMAL(18,0)) * m.SoTien), 0) AS TongTien
+               COALESCE(SUM(hh.SoBuoiHoanThanh), 0) AS TongSoBuoi,
+               COALESCE(SUM(CAST(hh.SoBuoiHoanThanh AS DECIMAL(18,0)) * hh.MucHoaHongApDung), 0) AS TongTien
         FROM dbo.HoaHongPT hh
-        JOIN dbo.KyHoaHong ky ON ky.Thang = hh.Thang AND ky.Nam = hh.Nam
-        JOIN dbo.MucHoaHongPT m ON m.NgayApDung = ky.NgayApDung
         WHERE hh.Thang = @Thang AND hh.Nam = @Nam;`);
 
       res.json({
@@ -371,7 +368,7 @@ module.exports = function module1Routes({ getBookingTable }) {
           .input("Thang", sql.TinyInt, thang)
           .input("Nam", sql.SmallInt, nam)
           .query(
-            "SELECT MaNV AS MaHLV, MaCN, SoBuoi FROM dbo.HoaHongPT WHERE Thang=@Thang AND Nam=@Nam ORDER BY MaNV, MaCN;",
+            "SELECT MaHLV, MaCN, SoBuoiHoanThanh AS SoBuoi FROM dbo.HoaHongPT WHERE Thang=@Thang AND Nam=@Nam ORDER BY MaHLV, MaCN;",
           ),
       ]);
 
@@ -415,21 +412,9 @@ module.exports = function module1Routes({ getBookingTable }) {
           },
         },
         measured: {
-          note: "Số liệu tham khảo từ log KT-06 ngày 26/12/2026; không phải số đo của request hiện tại.",
-          baseline: {
-            logicalReads: [556, 556, 556],
-            cpuMs: [6, 7, 6],
-            elapsedMs: [7, 6, 6],
-            physicalReads: [0, 0, 0],
-            rows: [60, 60, 60],
-          },
-          optimized: {
-            logicalReads: [17, 17, 17],
-            cpuMs: [2, 2, 2],
-            elapsedMs: [2, 1, 1],
-            physicalReads: [0, 0, 0],
-            rows: [61, 61, 61],
-          },
+          note: "Chưa có số liệu đo STATISTICS IO/TIME mới cho dbo.LichHenPT; xem docs/log_kt06.md sau khi chạy lại scripts/04_tests/30_test_facility.sql.",
+          baseline: null,
+          optimized: null,
         },
       });
     } catch (err) {

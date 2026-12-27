@@ -6,11 +6,11 @@
  * Tác dụng:  Bật READ_COMMITTED_SNAPSHOT, tạo kiểu bảng tvp_DongHoaDon và các index phục vụ SQL Objects.
  * Input:     Không có
  * Output:    Không có
- * Ghi chú:   Nguồn: docs/FitLife_SQL_M2.md mục 0. Chạy trong deploy.sql sau 01_tables.sql,
- *            04_facility_v5_tables.sql và 03_partition_checkin.sql; dấu GO tách batch.
+ * Ghi chú:   Nguồn: docs/FitLife_SQL_M2.md mục 0. Chạy trong deploy_optimized.sql sau
+ *            01_tables.sql, 03_partition_checkin.sql; dấu GO tách batch.
  *            ALTER DATABASE ... WITH ROLLBACK IMMEDIATE ngắt mọi phiên đang mở, chỉ chạy lúc cài đặt.
- *            Cần xác nhận: IX_LichHenPT_GoiDM chỉ được tạo khi dbo.LichHenPT đã tồn tại
- *            (bảng này chưa có trong 01_tables.sql hiện tại; nếu tạo sau, cần chạy lại Bước 5).
+ *            dbo.LichHenPT đã có trong 01_tables.sql nên IX_LichHenPT_GoiDM luôn được tạo.
+ *            Baseline (deploy_baseline.sql) bỏ qua file này để đo khác biệt trước/sau tối ưu.
  *********************************************************************************/
 
 -- ============================================
@@ -92,31 +92,21 @@ IF OBJECT_ID(N'dbo.CheckIn', N'U') IS NOT NULL
     CREATE INDEX IX_CheckIn_MaHV ON dbo.CheckIn (MaHV);
 GO
 
--- Bước 8 (Chương 2.3): Filtered UNIQUE index bảo đảm mỗi hội viên chỉ có tối đa 1 lượt mở
+-- Bước 8 (Chương 2.3): Filtered index tìm nhanh lượt đang mở của hội viên.
+-- CheckIn được partition theo ThoiGianVao; SQL Server không cho tạo UNIQUE index
+-- chỉ trên (MaHV) trừ khi cột partition nằm trong key, nên ràng buộc tối đa 1
+-- lượt mở/hội viên được bảo đảm bởi trigger trg_CheckIn_MotLuotMo (90_triggers.sql).
 IF OBJECT_ID(N'dbo.CheckIn', N'U') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM sys.indexes
                    WHERE name = N'IX_Filtered_CheckIn_MaHV_DangMo' AND object_id = OBJECT_ID(N'dbo.CheckIn'))
-    CREATE UNIQUE INDEX IX_Filtered_CheckIn_MaHV_DangMo ON dbo.CheckIn (MaHV) WHERE ThoiGianRa IS NULL;
+    CREATE INDEX IX_Filtered_CheckIn_MaHV_DangMo
+        ON dbo.CheckIn (MaHV)
+        INCLUDE (MaCN, ThoiGianVao)
+        WHERE ThoiGianRa IS NULL;
 GO
 
--- Bước 8b: giữ tương thích với tên index cũ (nếu DB đã có tên cũ, không tạo trùng)
-IF OBJECT_ID(N'dbo.CheckIn', N'U') IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM sys.indexes
-                   WHERE name = N'IX_CheckIn_MaHV_Open' AND object_id = OBJECT_ID(N'dbo.CheckIn'))
-   AND NOT EXISTS (SELECT 1 FROM sys.indexes
-                   WHERE name = N'IX_Filtered_CheckIn_MaHV_DangMo' AND object_id = OBJECT_ID(N'dbo.CheckIn'))
-    CREATE UNIQUE INDEX IX_CheckIn_MaHV_Open ON dbo.CheckIn (MaHV) WHERE ThoiGianRa IS NULL;
-GO
 
--- Bước 9: Index DanhGiaHLV phục vụ thống kê đánh giá theo HLV (KB-07) - chỉ khi cột MaHLV tồn tại
-IF OBJECT_ID(N'dbo.DanhGiaHLV', N'U') IS NOT NULL
-   AND COL_LENGTH(N'dbo.DanhGiaHLV', N'MaHLV') IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM sys.indexes
-                   WHERE name = N'IX_DanhGiaHLV_MaHLV' AND object_id = OBJECT_ID(N'dbo.DanhGiaHLV'))
-    CREATE INDEX IX_DanhGiaHLV_MaHLV ON dbo.DanhGiaHLV (MaHLV);
-GO
-
--- Bước 10: UNIQUE index DanhGiaHLV theo MaLichHen (mỗi lịch 1 đánh giá; chỉ khi cột tồn tại)
+-- Bước 9: UNIQUE index DanhGiaHLV theo MaLichHen (mỗi lịch 1 đánh giá)
 IF OBJECT_ID(N'dbo.DanhGiaHLV', N'U') IS NOT NULL
    AND COL_LENGTH(N'dbo.DanhGiaHLV', N'MaLichHen') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM sys.indexes
@@ -124,27 +114,16 @@ IF OBJECT_ID(N'dbo.DanhGiaHLV', N'U') IS NOT NULL
     CREATE UNIQUE INDEX IX_DanhGiaHLV_MaLichHen ON dbo.DanhGiaHLV (MaLichHen);
 GO
 
--- Bước 11: Index HoaDon phục vụ báo cáo doanh thu theo chi nhánh + ngày (KB-10)
+-- Bước 10: Index HoaDon phục vụ báo cáo doanh thu theo chi nhánh + ngày (KB-10)
 IF OBJECT_ID(N'dbo.HoaDon', N'U') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM sys.indexes
                    WHERE name = N'IX_HoaDon_MaCN_NgayLap' AND object_id = OBJECT_ID(N'dbo.HoaDon'))
     CREATE INDEX IX_HoaDon_MaCN_NgayLap ON dbo.HoaDon (MaCN, NgayLap);
 GO
 
--- Bước 12: Index ChiTietHoaDonSP phục vụ thống kê doanh thu sản phẩm (KB-10)
+-- Bước 11: Index ChiTietHoaDonSP phục vụ thống kê doanh thu sản phẩm (KB-10)
 IF OBJECT_ID(N'dbo.ChiTietHoaDonSP', N'U') IS NOT NULL
    AND NOT EXISTS (SELECT 1 FROM sys.indexes
                    WHERE name = N'IX_ChiTietHoaDonSP_MaSP' AND object_id = OBJECT_ID(N'dbo.ChiTietHoaDonSP'))
     CREATE INDEX IX_ChiTietHoaDonSP_MaSP ON dbo.ChiTietHoaDonSP (MaSP);
-GO
-
--- Bước 13 (ngoài Chương 2): index benchmark trên LichHenPT_V5Bench chỉ tạo nếu bảng mock tồn tại.
--- File 04_facility_v5_tables.sql là mock/benchmark (Tài) và bị bỏ khỏi deploy chuẩn Chương 2.
-IF OBJECT_ID(N'dbo.LichHenPT_V5Bench', N'U') IS NOT NULL
-   AND NOT EXISTS (SELECT 1 FROM sys.indexes
-                   WHERE name = N'IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV'
-                   AND object_id = OBJECT_ID(N'dbo.LichHenPT_V5Bench'))
-    CREATE INDEX IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV
-        ON dbo.LichHenPT_V5Bench (ThoiGianBatDau, MaHLV)
-        WHERE TrangThai = N'Đã hoàn thành';
 GO

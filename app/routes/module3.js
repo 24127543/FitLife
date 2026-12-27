@@ -1,5 +1,5 @@
 const express = require('express');
-const { sql, getPool, sendErr, asInt, asDateStr, asMoney } = require('./_utils');
+const { sendErr } = require('./_utils');
 
 /**
  * WORKPLACE: app/routes/module3.js
@@ -8,6 +8,11 @@ const { sql, getPool, sendErr, asInt, asDateStr, asMoney } = require('./_utils')
  * DM-06 (KB-06, KT-05): Đặt lịch PT, chống trùng lịch (Thêm)
  * DM-07 (KB-07, KT-05): Hủy/đổi lịch PT (Cập nhật)
  * DM-08 (KB-07, KT-05): Hoàn thành và đánh giá buổi PT (Cập nhật)
+ *
+ * Trạng thái: schema (LichHenPT, DanhGiaHLV, CheckIn + partition CheckIn) đã có;
+ * các thủ tục M3 (sp_GhiNhanCheckInOut, sp_DatLichPT, sp_HuyDoiLichPT,
+ * sp_HoanThanhDanhGiaPT) mới là đề xuất trong báo cáo, chưa cài trong
+ * 02_programmability/40_procs_checkin_report.sql.
  */
 module.exports = function module3Routes() {
   const router = express.Router();
@@ -24,30 +29,30 @@ module.exports = function module3Routes() {
         route: 'app/routes/module3.js',
         ui: 'app/public/js/module3.js',
         sql: [
-          'scripts/02_programmability/40_procs_checkin_report.sql',
+          'scripts/01_schema/01_tables.sql',
           'scripts/01_schema/03_partition_checkin.sql',
           'scripts/01_schema/02_indexes.sql',
-          'scripts/02_programmability/90_triggers.sql',
-          'scripts/04_tests/40_test_checkin_partition.sql',
-          'scripts/04_tests/05_constraint_rb38.sql'
+          'scripts/02_programmability/90_triggers.sql'
         ]
       },
-      endpoints: [
-        { method: 'POST', path: '/api/m3/check-in-out', dm: 'DM-05', sp: 'sp_GhiNhanCheckInOut' },
-        { method: 'POST', path: '/api/m3/dat-lich-pt', dm: 'DM-06', sp: 'sp_DatLichPT' },
-        { method: 'POST', path: '/api/m3/huy-doi-lich-pt', dm: 'DM-07', sp: 'sp_HuyDoiLichPT' },
-        { method: 'POST', path: '/api/m3/hoan-thanh-danh-gia-pt', dm: 'DM-08', sp: 'sp_HoanThanhDanhGiaPT' }
-      ]
+      implementedObjects: {
+        tables: ['LichHenPT', 'DanhGiaHLV', 'CheckIn'],
+        partition: 'CheckIn (pf_CheckIn_ThoiGianVao / ps_CheckIn_ThoiGianVao, tạo 37 partition tháng)',
+        indexes: [
+          'IX_Filtered_CheckIn_MaHV_DangMo',
+          'IX_LichHenPT_MaHLV_ThoiGian',
+          'IX_LichHenPT_HV_Gio',
+          'IX_LichHenPT_ThoiGianBatDau_MaHLV',
+          'IX_DanhGiaHLV_MaLichHen'
+        ]
+      },
+      proposedObjects: ['sp_GhiNhanCheckInOut', 'sp_DatLichPT', 'sp_HuyDoiLichPT', 'sp_HoanThanhDanhGiaPT'],
+      note: 'Các thủ tục M3 chưa được cài đặt trong 40_procs_checkin_report.sql; router /api/m3 trả 501.'
     });
   });
 
-  // TODO DM-05: POST /check-in-out -> EXEC dbo.sp_GhiNhanCheckInOut
-  // TODO DM-06: POST /dat-lich-pt -> EXEC dbo.sp_DatLichPT
-  // TODO DM-07: POST /huy-doi-lich-pt -> EXEC dbo.sp_HuyDoiLichPT
-  // TODO DM-08: POST /hoan-thanh-danh-gia-pt -> EXEC dbo.sp_HoanThanhDanhGiaPT
-
   router.use((_req, res) => {
-    sendErr(res, new Error('M3 (Check-in & Lịch PT) chưa được cài đặt. Xem /api/m3/_info và docs/Phan_cong_GĐ2.md.'), 501);
+    sendErr(res, new Error('M3 (Check-in & Lịch PT) chưa có thủ tục/endpoint HTTP trong bản demo hiện tại. Xem /api/m3/_info và docs/Phan_cong_GĐ2.md.'), 501);
   });
   return router;
 };

@@ -1,24 +1,24 @@
 /* =====================================================================
    30_test_facility.sql - FitLife Hub / GD2
-   [OWNER: TAI] KT-06 (KB-08 + KB-09 [V5], DM-08) - bang chứng Chương 4
+   [OWNER: TAI] KT-06 (KB-08 + KB-09 [V5], DM-08) - bang chung Chuong 4
 
-   Cach do (đung quy uoc Báo cáo GĐ 2):
+   Cach do (dung quy uoc Bao cao GD 2):
      SET STATISTICS IO ON; SET STATISTICS TIME ON + Actual Execution Plan
      + 3 lan chay moi cau hinh (Baseline-1..3, Optim-1..3).
-   - Baseline: gom buoi theo lh.MaCN (sai RB-21), KHONG co index phu tro
-     tren LichHenPT_V5Bench -> quet bang lon.
+   - Du lieu that: dbo.LichHenPT (84.000 dong, seed 05_seed_roles_hr_pt.sql).
+     Khong con bang mo phong LichHenPT_V5Bench.
+   - Baseline: gom buoi theo lh.MaCN (sai RB-21), KHONG co filtered index
+     phu tro tren LichHenPT -> quet bang lon.
    - Optim: gom theo HLV/ngay truoc, JOIN truc tiep dbo.LichSuCongTac tai ngay day
-     + filtered index (ThoiGianBatDau, MaHLV) WHERE TrangThai = N'Đã hoàn thành'
-     + IX_LichSuCongTac_MaNV_DangMo.
-   - Script tu dong DROP index benchmark o dau de moi lan chay deu do duoc
-     Baseline that; index duoc tao lai truoc 3 lan Optim.
+     + filtered index IX_LichHenPT_ThoiGianBatDau_MaHLV
+     (ThoiGianBatDau, MaHLV) WHERE TrangThai = N'Đã hoàn thành'.
+   - Script tu dong DROP filtered index benchmark o dau de moi lan chay deu do
+     duoc Baseline that; index duoc tao lai truoc 3 lan Optim.
    - Chay bang sqlcmd: -f 65001; bat buoc SET QUOTED_IDENTIFIER ON
-     (do filtered index IX_LichSuCongTac_MaNV_DangMo).
-   - Chup 2 anh Actual Plan cho 4.3: trong VS Code bật
-     "Enable Actual Plan (MSSQL)" roi chay TOAN BO script mot lan
-     (script tu DROP index truoc Baseline va tao lai truoc Optim),
-     lay anh plan cua cau Baseline-1 va Optim-1; doc IO/TIME o tab Messages.
-     KHONG tu dien so do khi chua chay thuc.
+     (do filtered index IX_LichSuCongTac_MaNV_DangMo va filtered index LichHenPT).
+   - Chup 2 anh Actual Plan cho 4.3: bat Actual Plan (trong SSMS/VS Code)
+     roi chay TOAN BO script mot lan, lay anh plan cua Baseline-1 va Optim-1;
+     doc IO/TIME o tab Messages. KHONG tu dien so do khi chua chay thuc.
    ===================================================================== */
 USE FitLifeHub;
 GO
@@ -74,7 +74,7 @@ PRINT N'PASS DM-10: same-branch transfer reports no change.';
 
 BEGIN TRANSACTION;
     UPDATE dbo.ChiNhanh
-    SET TrangThai = N'Ngừng hoạt động'
+    SET TrangThai = N'Tạm đóng'
     WHERE MaCN = 12;
 
     BEGIN TRY
@@ -151,14 +151,15 @@ GO
    1) [4.1] So dong that te + kiem tra FK mo coi (phai = 0)
    --------------------------------------------------------------------- */
 PRINT N'== [4.1] SO DONG THUC TE ==';
-SELECT N'ChiNhanh' AS Bang, COUNT(*) AS SoDong FROM dbo.ChiNhanh
-UNION ALL SELECT N'NhanVien',           COUNT(*) FROM dbo.NhanVien
-UNION ALL SELECT N'HLV',                COUNT(*) FROM dbo.HLV
-UNION ALL SELECT N'LichSuCongTac',      COUNT(*) FROM dbo.LichSuCongTac
-UNION ALL SELECT N'MucHoaHongPT',       COUNT(*) FROM dbo.MucHoaHongPT
-UNION ALL SELECT N'KyHoaHong',          COUNT(*) FROM dbo.KyHoaHong
-UNION ALL SELECT N'HoaHongPT',          COUNT(*) FROM dbo.HoaHongPT
-UNION ALL SELECT N'LichHenPT_V5Bench',  COUNT(*) FROM dbo.LichHenPT_V5Bench;
+SELECT N'ChiNhanh'        AS Bang, COUNT(*) AS SoDong FROM dbo.ChiNhanh
+UNION ALL SELECT N'NhanVien',             COUNT(*) FROM dbo.NhanVien
+UNION ALL SELECT N'HLV',                  COUNT(*) FROM dbo.HLV
+UNION ALL SELECT N'LichSuCongTac',        COUNT(*) FROM dbo.LichSuCongTac
+UNION ALL SELECT N'MucHoaHongPT',         COUNT(*) FROM dbo.MucHoaHongPT
+UNION ALL SELECT N'KyHoaHong',            COUNT(*) FROM dbo.KyHoaHong
+UNION ALL SELECT N'HoaHongPT',            COUNT(*) FROM dbo.HoaHongPT
+UNION ALL SELECT N'LichHenPT',            COUNT(*) FROM dbo.LichHenPT
+UNION ALL SELECT N'DanhGiaHLV',           COUNT(*) FROM dbo.DanhGiaHLV;
 GO
 
 PRINT N'== [4.1] KIEM TRA FK MO COI (tat ca phai = 0) ==';
@@ -171,11 +172,8 @@ UNION ALL
 SELECT N'FK_LichSuCongTac_MaCN -> ChiNhanh', COUNT(*)
 FROM dbo.LichSuCongTac l LEFT JOIN dbo.ChiNhanh c ON c.MaCN = l.MaCN WHERE c.MaCN IS NULL
 UNION ALL
-SELECT N'FK_KyHoaHong_NgayApDung -> MucHoaHongPT', COUNT(*)
-FROM dbo.KyHoaHong k LEFT JOIN dbo.MucHoaHongPT m ON m.NgayApDung = k.NgayApDung WHERE m.NgayApDung IS NULL
-UNION ALL
-SELECT N'FK_HoaHongPT_MaNV -> HLV', COUNT(*)
-FROM dbo.HoaHongPT hh LEFT JOIN dbo.HLV h ON h.MaNV = hh.MaNV WHERE h.MaNV IS NULL
+SELECT N'FK_HoaHongPT_MaHLV -> HLV', COUNT(*)
+FROM dbo.HoaHongPT hh LEFT JOIN dbo.HLV h ON h.MaNV = hh.MaHLV WHERE h.MaNV IS NULL
 UNION ALL
 SELECT N'FK_HoaHongPT_MaCN -> ChiNhanh', COUNT(*)
 FROM dbo.HoaHongPT hh LEFT JOIN dbo.ChiNhanh c ON c.MaCN = hh.MaCN WHERE c.MaCN IS NULL
@@ -183,22 +181,31 @@ UNION ALL
 SELECT N'FK_HoaHongPT_Ky -> KyHoaHong', COUNT(*)
 FROM dbo.HoaHongPT hh LEFT JOIN dbo.KyHoaHong k ON k.Thang = hh.Thang AND k.Nam = hh.Nam WHERE k.Thang IS NULL
 UNION ALL
-SELECT N'FK_LichHenPT_V5Bench_MaHLV -> HLV', COUNT(*)
-FROM dbo.LichHenPT_V5Bench b LEFT JOIN dbo.HLV h ON h.MaNV = b.MaHLV WHERE h.MaNV IS NULL
+SELECT N'FK_LichHenPT_MaHV -> HoiVien', COUNT(*)
+FROM dbo.LichHenPT lh LEFT JOIN dbo.HoiVien hv ON hv.MaHV = lh.MaHV WHERE hv.MaHV IS NULL
 UNION ALL
-SELECT N'FK_LichHenPT_V5Bench_MaCN -> ChiNhanh', COUNT(*)
-FROM dbo.LichHenPT_V5Bench b LEFT JOIN dbo.ChiNhanh c ON c.MaCN = b.MaCN WHERE c.MaCN IS NULL;
+SELECT N'FK_LichHenPT_MaGoiDM_MaHV -> GoiDaMua', COUNT(*)
+FROM dbo.LichHenPT lh LEFT JOIN dbo.GoiDaMua g ON g.MaGoiDM = lh.MaGoiDM AND g.MaHV = lh.MaHV WHERE g.MaGoiDM IS NULL
+UNION ALL
+SELECT N'FK_LichHenPT_MaHLV -> HLV', COUNT(*)
+FROM dbo.LichHenPT lh LEFT JOIN dbo.HLV h ON h.MaNV = lh.MaHLV WHERE h.MaNV IS NULL
+UNION ALL
+SELECT N'FK_LichHenPT_MaCN -> ChiNhanh', COUNT(*)
+FROM dbo.LichHenPT lh LEFT JOIN dbo.ChiNhanh c ON c.MaCN = lh.MaCN WHERE c.MaCN IS NULL
+UNION ALL
+SELECT N'FK_DanhGiaHLV_MaLichHen -> LichHenPT', COUNT(*)
+FROM dbo.DanhGiaHLV dg LEFT JOIN dbo.LichHenPT lh ON lh.MaLichHen = dg.MaLichHen WHERE lh.MaLichHen IS NULL;
 GO
 
 /* ---------------------------------------------------------------------
-   2) Dam bao Baseline khong co index phu tro (de do dung cau hinh truoc)
+   2) Dam bao Baseline khong co filtered index phu tro
    --------------------------------------------------------------------- */
 IF EXISTS (
     SELECT 1 FROM sys.indexes
-    WHERE name = N'IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV'
-      AND object_id = OBJECT_ID(N'dbo.LichHenPT_V5Bench')
+    WHERE name = N'IX_LichHenPT_ThoiGianBatDau_MaHLV'
+      AND object_id = OBJECT_ID(N'dbo.LichHenPT')
 )
-    DROP INDEX IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV ON dbo.LichHenPT_V5Bench;
+    DROP INDEX IX_LichHenPT_ThoiGianBatDau_MaHLV ON dbo.LichHenPT;
 GO
 
 PRINT N'== BAT DAU DO KT-06: ky thang 6/2026 (@Tu = 2026-06-01, @Den = 2026-07-01) ==';
@@ -212,7 +219,7 @@ GO
 DECLARE @Tu DATE = '2026-06-01', @Den DATE = '2026-07-01';
 PRINT N'=== KT-06 Baseline-1 ===';
 SELECT lh.MaHLV, lh.MaCN, COUNT(*) AS SoBuoi
-FROM dbo.LichHenPT_V5Bench AS lh
+FROM dbo.LichHenPT AS lh
 WHERE lh.TrangThai = N'Đã hoàn thành'
   AND lh.ThoiGianBatDau >= @Tu
   AND lh.ThoiGianBatDau <  @Den
@@ -223,7 +230,7 @@ GO
 DECLARE @Tu DATE = '2026-06-01', @Den DATE = '2026-07-01';
 PRINT N'=== KT-06 Baseline-2 ===';
 SELECT lh.MaHLV, lh.MaCN, COUNT(*) AS SoBuoi
-FROM dbo.LichHenPT_V5Bench AS lh
+FROM dbo.LichHenPT AS lh
 WHERE lh.TrangThai = N'Đã hoàn thành'
   AND lh.ThoiGianBatDau >= @Tu
   AND lh.ThoiGianBatDau <  @Den
@@ -234,7 +241,7 @@ GO
 DECLARE @Tu DATE = '2026-06-01', @Den DATE = '2026-07-01';
 PRINT N'=== KT-06 Baseline-3 ===';
 SELECT lh.MaHLV, lh.MaCN, COUNT(*) AS SoBuoi
-FROM dbo.LichHenPT_V5Bench AS lh
+FROM dbo.LichHenPT AS lh
 WHERE lh.TrangThai = N'Đã hoàn thành'
   AND lh.ThoiGianBatDau >= @Tu
   AND lh.ThoiGianBatDau <  @Den
@@ -244,15 +251,15 @@ GO
 
 /* ---------------------------------------------------------------------
    4) Tao filtered index cho cau hinh Sau
-      (tuong ung IX_LichHenPT_ThoiGianBatDau_MaHLV tren LichHenPT that)
+      (trung ten voi index toi uu trong 01_schema/02_indexes.sql)
    --------------------------------------------------------------------- */
 IF NOT EXISTS (
     SELECT 1 FROM sys.indexes
-    WHERE name = N'IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV'
-      AND object_id = OBJECT_ID(N'dbo.LichHenPT_V5Bench')
+    WHERE name = N'IX_LichHenPT_ThoiGianBatDau_MaHLV'
+      AND object_id = OBJECT_ID(N'dbo.LichHenPT')
 )
-CREATE NONCLUSTERED INDEX IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV
-    ON dbo.LichHenPT_V5Bench (ThoiGianBatDau, MaHLV)
+CREATE NONCLUSTERED INDEX IX_LichHenPT_ThoiGianBatDau_MaHLV
+    ON dbo.LichHenPT (ThoiGianBatDau, MaHLV)
     WHERE TrangThai = N'Đã hoàn thành';
 GO
 
@@ -265,7 +272,7 @@ PRINT N'=== KT-06 Optim-1 ===';
     SELECT lh.MaHLV,
            CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
            COUNT(*) AS SoBuoiNgay
-    FROM dbo.LichHenPT_V5Bench AS lh
+    FROM dbo.LichHenPT AS lh
     WHERE lh.TrangThai = N'Đã hoàn thành'
       AND lh.ThoiGianBatDau >= @Tu
       AND lh.ThoiGianBatDau <  @Den
@@ -289,7 +296,7 @@ PRINT N'=== KT-06 Optim-2 ===';
     SELECT lh.MaHLV,
            CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
            COUNT(*) AS SoBuoiNgay
-    FROM dbo.LichHenPT_V5Bench AS lh
+    FROM dbo.LichHenPT AS lh
     WHERE lh.TrangThai = N'Đã hoàn thành'
       AND lh.ThoiGianBatDau >= @Tu
       AND lh.ThoiGianBatDau <  @Den
@@ -313,7 +320,7 @@ PRINT N'=== KT-06 Optim-3 ===';
     SELECT lh.MaHLV,
            CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
            COUNT(*) AS SoBuoiNgay
-    FROM dbo.LichHenPT_V5Bench AS lh
+    FROM dbo.LichHenPT AS lh
     WHERE lh.TrangThai = N'Đã hoàn thành'
       AND lh.ThoiGianBatDau >= @Tu
       AND lh.ThoiGianBatDau <  @Den
@@ -341,7 +348,7 @@ GO
 PRINT N'== [KT-06] CAC NHOM LECH CHI NHANH GIUA BASELINE VA SAU (RB-21) ==';
 ;WITH base AS (
     SELECT lh.MaHLV, lh.MaCN, COUNT(*) AS SoBuoi
-    FROM dbo.LichHenPT_V5Bench AS lh
+    FROM dbo.LichHenPT AS lh
     WHERE lh.TrangThai = N'Đã hoàn thành'
       AND lh.ThoiGianBatDau >= '2026-06-01'
       AND lh.ThoiGianBatDau <  '2026-07-01'
@@ -350,7 +357,7 @@ PRINT N'== [KT-06] CAC NHOM LECH CHI NHANH GIUA BASELINE VA SAU (RB-21) ==';
     SELECT lh.MaHLV,
            CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
            COUNT(*) AS SoBuoiNgay
-    FROM dbo.LichHenPT_V5Bench AS lh
+    FROM dbo.LichHenPT AS lh
     WHERE lh.TrangThai = N'Đã hoàn thành'
       AND lh.ThoiGianBatDau >= '2026-06-01'
       AND lh.ThoiGianBatDau <  '2026-07-01'
@@ -383,7 +390,7 @@ PRINT N'== [RB-26/28] SO DONG HoaHongPT LECH VOI KET QUA SAU (phai = 0) ==';
     SELECT lh.MaHLV,
            CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
            COUNT(*) AS SoBuoiNgay
-    FROM dbo.LichHenPT_V5Bench AS lh
+    FROM dbo.LichHenPT AS lh
     WHERE lh.TrangThai = N'Đã hoàn thành'
       AND lh.ThoiGianBatDau >= '2026-06-01'
       AND lh.ThoiGianBatDau <  '2026-07-01'
@@ -402,25 +409,23 @@ PRINT N'== [RB-26/28] SO DONG HoaHongPT LECH VOI KET QUA SAU (phai = 0) ==';
 SELECT COUNT(*) AS SoDongLech
 FROM sau AS s
 FULL OUTER JOIN dbo.HoaHongPT AS hh
-  ON hh.MaNV = s.MaHLV
+  ON hh.MaHLV = s.MaHLV
  AND hh.MaCN = s.MaCN
  AND hh.Thang = 6
  AND hh.Nam   = 2026
-WHERE hh.SoBuoi IS NULL
+WHERE hh.SoBuoiHoanThanh IS NULL
    OR s.SoBuoi IS NULL
-   OR hh.SoBuoi <> s.SoBuoi;
+   OR hh.SoBuoiHoanThanh <> s.SoBuoi;
 GO
 
-PRINT N'== [RB-26] MAU TongHoaHong = SoBuoi * SoTien (tinh khi truy van) ==';
-SELECT TOP (5) hh.MaNV, hh.MaCN, hh.Thang, hh.Nam, hh.SoBuoi,
-       m.SoTien,
-       hh.SoBuoi * m.SoTien AS TongHoaHong
+PRINT N'== [RB-26] MAU TongHoaHong = SoBuoiHoanThanh * MucHoaHongApDung (tinh khi truy van) ==';
+SELECT TOP (5) hh.MaHLV, hh.MaCN, hh.Thang, hh.Nam, hh.SoBuoiHoanThanh,
+       hh.MucHoaHongApDung,
+       hh.SoBuoiHoanThanh * hh.MucHoaHongApDung AS TongHoaHong
 FROM dbo.HoaHongPT AS hh
-JOIN dbo.KyHoaHong AS k ON k.Thang = hh.Thang AND k.Nam = hh.Nam
-JOIN dbo.MucHoaHongPT AS m ON m.NgayApDung = k.NgayApDung
 WHERE hh.Thang = 6 AND hh.Nam = 2026
-ORDER BY hh.SoBuoi DESC;
+ORDER BY hh.SoBuoiHoanThanh DESC, hh.MaHLV;
 GO
 
-PRINT N'== HUONG DAN: bat Enable Actual Plan (MSSQL), chay toan bo script 1 lan de luu log Messages + 2 anh plan (Baseline-1, Optim-1) cho muc 4.3 ==';
+PRINT N'== HUONG DAN: bat Actual Plan (MSSQL), chay toan bo script 1 lan de luu log Messages + 2 anh plan (Baseline-1, Optim-1) cho muc 4.3 ==';
 GO

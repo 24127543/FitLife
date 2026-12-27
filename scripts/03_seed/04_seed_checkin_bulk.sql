@@ -2,7 +2,7 @@
    04_seed_checkin_bulk.sql - FitLife Hub / GD2
    [OWNER: Tony] Bulk CheckIn 300.000 - 500.000 dong, rai deu 12 thang
    nam 2026 de thuc hien partition elimination va kiem tra index
-   IX_CheckIn_MaHV / IX_Filtered_CheckIn_MaHV_DangMo.
+   IX_CheckIn_MaHV / IX_Filtered_CheckIn_MaHV_DangMo + trigger trg_CheckIn_MotLuotMo.
 
    Yeu cau:
    - 300.000 - 500.000 dong CheckIn.
@@ -66,6 +66,11 @@ BEGIN
             ) AS ThoiGianVao
         FROM nums
     ),
+    ranked AS (
+        SELECT s.*,
+               ROW_NUMBER() OVER (PARTITION BY s.HVRow ORDER BY s.ThoiGianVao DESC, s.n DESC) AS rnMoiNhat
+        FROM src s
+    ),
     hv AS (
         SELECT MaHV, ROW_NUMBER() OVER (ORDER BY MaHV) AS rn
         FROM dbo.HoiVien
@@ -76,11 +81,12 @@ BEGIN
         tb.MaThietBi,
         tb.MaCN,
         s.ThoiGianVao,
-        CASE WHEN (s.n % 10) < 8
-             THEN DATEADD(MINUTE, 30 + (s.n % 120), s.ThoiGianVao)  -- ~80% co gio ra
-             ELSE NULL                                              -- ~20% dang mo (filtered index)
+        -- Chi 20% hoi vien co dung 1 luot dang mo (luot moi nhat); con lai da check-out.
+        CASE WHEN s.rnMoiNhat = 1 AND (s.HVRow % 5) = 0
+             THEN NULL
+             ELSE DATEADD(MINUTE, 30 + (s.n % 120), s.ThoiGianVao)
         END
-    FROM src s
+    FROM ranked s
     JOIN hv ON hv.rn = s.HVRow
     JOIN #TBMap tb ON tb.rn = s.TBRn;
 

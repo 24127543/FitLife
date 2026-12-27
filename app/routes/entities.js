@@ -101,31 +101,33 @@ const ENTITIES = {
   'hoa-hong': {
     title: 'Hoa hồng huấn luyện viên',
     table: 'dbo.HoaHongPT',
-    key: 'MaNV',
-    defaultOrder: 'Nam DESC, Thang DESC, MaNV ASC',
+    key: 'MaHLV',
+    defaultOrder: 'Nam DESC, Thang DESC, MaHLV ASC, MaCN ASC',
     columns: [
       { key: 'Thang', label: 'Tháng' },
       { key: 'Nam', label: 'Năm' },
-      { key: 'MaNV', label: 'Mã huấn luyện viên' },
+      { key: 'MaHLV', label: 'Mã huấn luyện viên' },
       { key: 'HoTen', label: 'Họ tên' },
       { key: 'MaCN', label: 'Mã chi nhánh' },
       { key: 'TenCN', label: 'Chi nhánh' },
-      { key: 'SoBuoi', label: 'Số buổi' },
+      { key: 'SoBuoiHoanThanh', label: 'Số buổi hoàn thành' },
+      { key: 'MucHoaHongApDung', label: 'Mức hoa hồng áp dụng', type: 'money' },
       { key: 'TongHoaHong', label: 'Tổng tiền hoa hồng', type: 'money' },
       { key: 'TrangThaiKy', label: 'Tình trạng tháng' },
     ],
     search: ['HoTen', 'TenCN', 'TrangThaiKy'],
     query: `
-      SELECT hh.Thang, hh.Nam, hh.MaNV, nv.HoTen, hh.MaCN, cn.TenCN, hh.SoBuoi,
-             CAST(hh.SoBuoi AS DECIMAL(18,0)) * m.SoTien AS TongHoaHong,
+      SELECT hh.Thang, hh.Nam, hh.MaHLV, nv.HoTen, hh.MaCN, cn.TenCN,
+             hh.SoBuoiHoanThanh, hh.MucHoaHongApDung,
+             CAST(hh.SoBuoiHoanThanh AS DECIMAL(18,0)) * hh.MucHoaHongApDung AS TongHoaHong,
              ky.TrangThai AS TrangThaiKy
       FROM dbo.HoaHongPT hh
-      JOIN dbo.NhanVien nv ON nv.MaNV = hh.MaNV
+      JOIN dbo.HLV hlv ON hlv.MaNV = hh.MaHLV
+      JOIN dbo.NhanVien nv ON nv.MaNV = hlv.MaNV
       JOIN dbo.ChiNhanh cn ON cn.MaCN = hh.MaCN
       JOIN dbo.KyHoaHong ky ON ky.Thang = hh.Thang AND ky.Nam = hh.Nam
-      JOIN dbo.MucHoaHongPT m ON m.NgayApDung = ky.NgayApDung
     `,
-    countQuery: `SELECT COUNT(*) AS total FROM dbo.HoaHongPT hh JOIN dbo.NhanVien nv ON nv.MaNV=hh.MaNV JOIN dbo.ChiNhanh cn ON cn.MaCN=hh.MaCN JOIN dbo.KyHoaHong ky ON ky.Thang=hh.Thang AND ky.Nam=hh.Nam`
+    countQuery: `SELECT COUNT(*) AS total FROM dbo.HoaHongPT hh JOIN dbo.HLV hlv ON hlv.MaNV=hh.MaHLV JOIN dbo.NhanVien nv ON nv.MaNV=hlv.MaNV JOIN dbo.ChiNhanh cn ON cn.MaCN=hh.MaCN JOIN dbo.KyHoaHong ky ON ky.Thang=hh.Thang AND ky.Nam=hh.Nam`
   },
   'ky-hoa-hong': {
     title: 'Kỳ hoa hồng',
@@ -135,7 +137,7 @@ const ENTITIES = {
     columns: [
       { key: 'Thang', label: 'Tháng' },
       { key: 'Nam', label: 'Năm' },
-      { key: 'NgayApDung', label: 'Mức áp dụng từ', type: 'date' },
+      { key: 'NgayTinh', label: 'Thời điểm tính gần nhất', type: 'datetime' },
       { key: 'TrangThai', label: 'Trạng thái' },
     ],
     search: ['TrangThai']

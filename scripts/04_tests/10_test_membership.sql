@@ -136,8 +136,12 @@ BEGIN TRY
     INSERT dbo.GoiDaMua (NgayBatDau, NgayHetHan, TrangThai, MaHV, MaGoi, MaHD, STT)
     VALUES ('2026-01-01', '2026-12-31', N'Còn hiệu lực', @HV_F4, @Goi_F4, @HD_F4, 1);
     DECLARE @GDM_F4 INT = SCOPE_IDENTITY();
-    INSERT dbo.LichHenPT (MaGoiDM, TrangThai)
-    VALUES (@GDM_F4, N'Đã hoàn thành'), (@GDM_F4, N'Đã đặt'), (@GDM_F4, N'Đã hủy');
+    INSERT dbo.HLV (MaNV) VALUES (-9001);
+    INSERT dbo.LichHenPT (MaHV, MaGoiDM, MaHLV, MaCN, ThoiGianBatDau, TrangThai)
+    VALUES
+        (@HV_F4, @GDM_F4, -9001, -9001, '2026-01-02T08:00:00', N'Đã hoàn thành'),
+        (@HV_F4, @GDM_F4, -9001, -9001, '2026-01-03T08:00:00', N'Đã đặt'),
+        (@HV_F4, @GDM_F4, -9001, -9001, '2026-01-04T08:00:00', N'Hủy');
 
     DECLARE @ConLai_F4 INT, @CoTheDat_F4 INT;
     SELECT @ConLai_F4 = SoBuoiConLai, @CoTheDat_F4 = SoBuoiCoTheDat
@@ -404,6 +408,12 @@ BEGIN TRY
     DECLARE @HD_J2b INT = SCOPE_IDENTITY();
     INSERT dbo.LichSuDiem (MaHD, MaHV, ThoiDiem, SoDiem, TrangThaiXet)
     VALUES (@HD_J2b, @HV_J2, '2026-06-01T00:00:00', 100, N'Còn hạn');
+
+    /* Cô lập dữ liệu seed: seed không đối soát DiemTichLuy theo LichSuDiem.
+       Chuyển sẵn các dòng seed cũ (khác HV test) sang Hết hạn để job chỉ xử lý
+       dòng của ca test; cuối ca ROLLBACK nên dữ liệu seed được phục hồi nguyên trạng. */
+    UPDATE dbo.LichSuDiem SET TrangThaiXet = N'Hết hạn'
+    WHERE TrangThaiXet = N'Còn hạn' AND ThoiDiem < '2025-12-26' AND MaHV <> @HV_J2;
 
     EXEC dbo.usp_Job_HetHanDiem '2026-12-26T00:10:00';
     EXEC dbo.usp_Job_HetHanDiem '2026-12-26T00:10:00'; /* chay lai */
@@ -761,8 +771,10 @@ BEGIN TRY
     UPDATE dbo.GoiDichVu SET TenGoi = N'TEST_' + TenGoi WHERE MaGoi = @Goi_T5b;
     IF @@ROWCOUNT <> 1 RAISERROR(N'FAIL: doi TenGoi cua goi da ban phai duoc phep.', 16, 1);
 
-    DECLARE @GoiChuaBan_T5b INT = (SELECT TOP (1) MaGoi FROM dbo.GoiDichVu
-                                   WHERE MaGoi <> @Goi_T5b AND LoaiGoi = N'Gym');
+    /* Tạo gói mới chưa bán vì seed đã có GoiDaMua cho toàn bộ gói danh mục. */
+    INSERT dbo.GoiDichVu (TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, GiaBan)
+    VALUES (N'TEST_GOI_T5B', N'Gym', 3, NULL, 500000);
+    DECLARE @GoiChuaBan_T5b INT = SCOPE_IDENTITY();
     UPDATE dbo.GoiDichVu
     SET ThoiHan = CASE WHEN ThoiHan = 3 THEN 6 ELSE 3 END
     WHERE MaGoi = @GoiChuaBan_T5b;

@@ -1,6 +1,6 @@
 /* =====================================================================
    30_procs_facility.sql - FitLife Hub / GD2
-   [OWNER: TAI] Module 1 [V5]: KB-08, KB-09 (7 doi tuong da chot o Chuong 3)
+   [OWNER: TAI] Module 1 [V5]: KB-08, KB-09 (8 doi tuong da chot o Chuong 3)
      - fn_XacDinhChiNhanhTaiNgay   (RB-08, RB-18, RB-21)
      - sp_DieuChuyenNhanVien       (RB-03,09,10,11,14,15,16,18)
      - sp_TinhHoaHongPT            (RB-19..RB-30)
@@ -8,11 +8,12 @@
      - TRG_LichSuCongTac_KhoangCongTac (RB-08,12,13,17)
      - TRG_MucHoaHongPT_AppendOnly     (RB-24, RB-27)
      - TRG_KyHoaHong_KhoaKyChot        (RB-16, RB-29)
+     - TRG_KyHoaHong_ChanMoKhoa        (RB-29)
 
-   LU Y: sp_TinhHoaHongPT doc ten bang mo phong dbo.LichHenPT_V5Bench
-         (cung cot lien quan voi LichHenPT cua Tony). Khi Tony nop
-         LichHenPT that, chi doi ten bang nay thanh dbo.LichHenPT.
-         TongHoaHong KHONG luu, tinh SoBuoi * SoTien khi truy van (RB-26).
+   LU Y: sp_TinhHoaHongPT doc bang that dbo.LichHenPT (Chuong 2.3, cung bo
+         du lieu seed 05_seed_roles_hr_pt.sql). Khong con bang mo phong
+         LichHenPT_V5Bench. HoaHongPT luu SoBuoiHoanThanh + MucHoaHongApDung;
+         TongHoaHong KHONG luu, tinh SoBuoiHoanThanh * MucHoaHongApDung khi truy van (RB-26).
    ===================================================================== */
 USE FitLifeHub;
 GO
@@ -153,7 +154,7 @@ BEGIN
     END;
 
     /* 2f) RB-17: khong duoc sua ban ghi cong tac da ket thuc
-       (Khong bat DELETE tren trigger de 05_seed_facility_v5.sql chay idempotent.) */
+       (Khong bat DELETE tren trigger de seed 05_seed_roles_hr_pt.sql chay idempotent.) */
     IF EXISTS (
         SELECT 1
         FROM deleted AS d
@@ -254,7 +255,7 @@ BEGIN
         END;
         IF EXISTS (
             SELECT 1
-            FROM dbo.LichHenPT_V5Bench AS lh
+            FROM dbo.LichHenPT AS lh
             WHERE lh.MaHLV = @MaNV
               AND lh.MaCN = @MaCNHienTai
               AND lh.TrangThai = N'Đã đặt'
@@ -273,6 +274,18 @@ BEGIN
 
         INSERT INTO dbo.LichSuCongTac (MaNV, NgayBatDau, MaCN, NgayKetThuc)
         VALUES (@MaNV, @NgayApDung, @MaCNMoi, NULL);
+
+        /* RB-10/11: neu nhan vien la quan ly chi nhanh, cap nhat phan cong sang CN moi */
+        IF EXISTS (SELECT 1 FROM dbo.QuanLyChiNhanh WHERE MaNV = @MaNV)
+        BEGIN
+            IF EXISTS (SELECT 1 FROM dbo.QuanLyChiNhanh WHERE MaCN = @MaCNMoi AND MaNV <> @MaNV)
+            BEGIN
+                ROLLBACK TRANSACTION;
+                RAISERROR(N'RB-10/11: Chi nhanh dich da co quan ly khac.', 16, 1);
+                RETURN;
+            END;
+            UPDATE dbo.QuanLyChiNhanh SET MaCN = @MaCNMoi WHERE MaNV = @MaNV;
+        END;
     COMMIT TRANSACTION;
     SET @DaThayDoi = 1;
     RETURN 0;
@@ -406,18 +419,19 @@ BEGIN
             SELECT lh.MaHLV,
                    CAST(lh.ThoiGianBatDau AS DATE) AS NgayDay,
                    COUNT(*) AS SoBuoiNgay
-            FROM dbo.LichHenPT_V5Bench AS lh
+            FROM dbo.LichHenPT AS lh
             WHERE lh.TrangThai = N'Đã hoàn thành'
               AND lh.ThoiGianBatDau >= @DauKy
               AND lh.ThoiGianBatDau <  @CuoiKy
             GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
         )
-        INSERT INTO dbo.HoaHongPT (MaNV, MaCN, Thang, Nam, SoBuoi)
+        INSERT INTO dbo.HoaHongPT (MaHLV, MaCN, Thang, Nam, SoBuoiHoanThanh, MucHoaHongApDung)
         SELECT t.MaHLV,
                c.MaCN,
                @Thang,
                @Nam,
-               SUM(t.SoBuoiNgay)
+               SUM(t.SoBuoiNgay),
+               @SoTien
         FROM TheoNgay AS t
         JOIN dbo.LichSuCongTac AS c
           ON c.MaNV = t.MaHLV

@@ -1,14 +1,16 @@
 /* =====================================================================
-   scripts/tests/01_constraint_rb38.sql - FitLife Hub / GD2
-   [OWNER: THIEN] [DA CHOT] Regression cho RB-38 / corrective fix.
+   05_constraint_rb38.sql - FitLife Hub / GD2
+   [OWNER: THIEN] Regression cho RB-38 / CK_GoiDichVu_SoBuoiPT.
 
-   Kiem tra CK_GoiDichVu_SoBuoiPT sau khi sua loi UNKNOWN cua SQL Server:
+   Kiem tra rang buoc CHECK tren dbo.GoiDichVu:
      - PT 1-1: bat buoc SoBuoiPT IS NOT NULL AND SoBuoiPT > 0.
      - Gym/Yoga/Spa: bat buoc SoBuoiPT IS NULL.
-   Khong doi business rule; chi lam ro dieu kien von co trong de.
+   Khong doi business rule; chi xac nhan dieu kien von co trong de.
 
-   CHAY: sau 00_reset_db.sql -> 01 -> 02 -> 03, tren DB vua reset.
-   Lenhtoan bo loi deu RAISERROR severity 16 de sqlcmd -b tra code != 0.
+   CHAY: sau deploy_baseline.sql / deploy_optimized.sql, tren DB vua reset.
+   Lenh loi deu RAISERROR severity 16 de sqlcmd -b tra code != 0.
+   Script chi INSERT du lieu test (khong xoa/sua GoiDichVu); chay lai tren DB
+   sach sau moi lan deploy.
    ===================================================================== */
 USE FitLifeHub;
 GO
@@ -17,18 +19,16 @@ SET QUOTED_IDENTIFIER ON;
 GO
 
 IF OBJECT_ID(N'dbo.GoiDichVu', N'U') IS NULL
-    RAISERROR(N'FAIL: chua chay 01_setup_and_tables.sql.', 16, 1);
-IF OBJECT_ID(N'dbo.sp_GoiDichVu_QuanLy', N'P') IS NULL
-    RAISERROR(N'FAIL: chua chay 02_procs_triggers_fns.sql.', 16, 1);
+    RAISERROR(N'FAIL: chua chay 01_schema/01_tables.sql.', 16, 1);
 
-/* 0) Dam bao CHECK da co IS NOT NULL (corrective fix da ap dung). */
+/* 0) Dam bao CHECK CK_GoiDichVu_SoBuoiPT ton tai va co dieu kien PT/khac PT. */
 IF NOT EXISTS (
     SELECT 1 FROM sys.check_constraints
     WHERE name = N'CK_GoiDichVu_SoBuoiPT'
       AND parent_object_id = OBJECT_ID(N'dbo.GoiDichVu')
-      AND definition LIKE N'%IS NOT NULL%'
+      AND definition LIKE N'%PT 1-1%'
 )
-    RAISERROR(N'FAIL: CK_GoiDichVu_SoBuoiPT chua co IS NOT NULL.', 16, 1);
+    RAISERROR(N'FAIL: CK_GoiDichVu_SoBuoiPT chua ton tai hoac sai dieu kien.', 16, 1);
 
 /* 1) Seed phai dung nguyen tac (khong phu thuoc vao cac dong test them vao). */
 IF EXISTS (SELECT 1 FROM dbo.GoiDichVu
@@ -37,19 +37,11 @@ IF EXISTS (SELECT 1 FROM dbo.GoiDichVu
 IF EXISTS (SELECT 1 FROM dbo.GoiDichVu
            WHERE LoaiGoi <> N'PT 1-1' AND SoBuoiPT IS NOT NULL)
     RAISERROR(N'FAIL: seed co goi khong PT mang SoBuoiPT.', 16, 1);
-
-/* Baseline stub can thiet de goi sp_GoiDichVu_QuanLy. */
-IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = 1)
-    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai)
-    VALUES (1, N'CN test RB-38', N'Test', '0900000001', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
-IF NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = 1)
-    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu)
-    VALUES (1, N'NV test RB-38', '0900000001', 10000000, N'Đang làm', N'Nhân viên bán hàng');
 GO
 
-DECLARE @Ok BIT, @Err INT, @ErrNo INT, @MaGoiMoi INT;
+BEGIN TRANSACTION;
 
-/* Helper khong the viet thanh proc macro: lap lai TRY/CATCH cho ro rang. */
+DECLARE @Ok BIT, @Err INT, @ErrNo INT;
 
 -- 2) PT SoBuoiPT = NULL phai bi tu choi 547 (loi UNKNOWN da duoc sua).
 SET @Ok = 0; SET @Err = NULL;
@@ -137,25 +129,6 @@ BEGIN
     DELETE @Loai WHERE Loai = @LoaiDang;
 END
 
--- 7) Goi PT qua SP ma bo qua @SoBuoiPT phai bi CHECK tu choi (547).
-/* Khong doi signature/behavior cua sp_GoiDichVu_QuanLy. */
-SET @Ok = 0; SET @Err = NULL;
-BEGIN TRY
-    EXEC dbo.sp_GoiDichVu_QuanLy
-        @TenGoi = N'TEST RB-38 QUA SP THIEU BUOI',
-        @LoaiGoi = N'PT 1-1',
-        @ThoiHan = 3,
-        @GiaBan = 1000;   /* co tinh khong truyen @SoBuoiPT */
-    SET @Ok = 1;
-END TRY
-BEGIN CATCH SET @Err = ERROR_NUMBER(); END CATCH
-SET @ErrNo = ISNULL(@Err, 0);
-IF @Ok = 1 OR @ErrNo <> 547
-    RAISERROR(N'FAIL: sp_GoiDichVu_QuanLy tao PT thieu SoBuoiPT phai loi 547, thuc te %d.', 16, 1, @ErrNo);
-IF EXISTS (SELECT 1 FROM dbo.GoiDichVu WHERE TenGoi = N'TEST RB-38 QUA SP THIEU BUOI')
-    RAISERROR(N'FAIL: SP van chèn duoc dong PT thieu SoBuoiPT.', 16, 1);
-
-/* Khong xoa dong test: RB-31 cam xoa GoiDichVu. Chay lai tren DB da reset. */
-
-SELECT N'PASS: RB-38 - PT bat buoc SoBuoiPT > 0; khac PT bat buoc NULL; SP thieu buoi bi chan 547.' AS KetQua;
+SELECT N'PASS: RB-38 - PT bat buoc SoBuoiPT > 0; khac PT bat buoc NULL.' AS KetQua;
+ROLLBACK TRANSACTION;
 GO

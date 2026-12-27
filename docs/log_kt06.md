@@ -1,137 +1,72 @@
-10:57:50 PM  Started executing query at Line 1
-             Commands completed successfully.
-10:57:50 PM  Started executing query at Line 25
-             Commands completed successfully.
-10:57:50 PM  Started executing query at Line 27
-             Commands completed successfully.
-10:57:50 PM  Started executing query at Line 29
-             Commands completed successfully.
-10:57:50 PM  Started executing query at Line 31
-             == [4.1] SO DONG THUC TE ==
-10:57:50 PM  Started executing query at Line 45
-             == [4.1] KIEM TRA FK MO COI (tat ca phai = 0) ==
-10:57:50 PM  Started executing query at Line 74
-             Commands completed successfully.
-10:57:50 PM  Started executing query at Line 85
-             == BAT DAU DO KT-06: ky thang 6/2026 (@Tu = 2026-06-01, @Den = 2026-07-01) ==
-10:57:50 PM  Started executing query at Line 90
-             SQL Server parse and compile time: 
-                CPU time = 3 ms, elapsed time = 3 ms.
+# KT-06 - lần chạy lại 27/12/2026
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             === KT-06 Baseline-1 ===
+Đã chạy `scripts/04_tests/30_test_facility.sql` bằng `sqlcmd` trên SQL Server 2022
+trong container FitLife, với bộ dữ liệu seed hiện tại (deploy optimized). Truy vấn
+Optim gom theo HLV/ngày rồi JOIN trực tiếp `dbo.LichSuCongTac`, dùng filtered index
+`IX_LichHenPT_ThoiGianBatDau_MaHLV` trên bảng thật `dbo.LichHenPT`.
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'LichHenPT_V5Bench'. Scan count 1, logical reads 590, physical reads 0, page server reads 0, read-a...
+Các kiểm tra RB-03/14/15/16 và DM-10 đều PASS. Bộ dữ liệu theo log có 12 chi nhánh,
+120 nhân viên, 60 HLV, 121 bản lịch sử công tác, 3 mức hoa hồng, 12 kỳ, 61 dòng
+`HoaHongPT`, 84.000 lịch hẹn thật `LichHenPT` và 1.000 đánh giá; cả 11 kiểm tra khóa
+ngoại trong script đều bằng 0. Bản optimized đầy đủ có thêm 400.000 dòng `CheckIn`
+(partition theo tháng) và 60 thiết bị.
 
-              SQL Server Execution Times:
-                CPU time = 8 ms,  elapsed time = 8 ms.
-10:57:50 PM  Started executing query at Line 104
-             SQL Server parse and compile time: 
-                CPU time = 2 ms, elapsed time = 2 ms.
+## Kết quả đo (3 lần mỗi cấu hình, warm buffer cache)
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             === KT-06 Baseline-2 ===
+| Lần | Cấu hình | Elapsed (ms) | CPU (ms) | Logical reads | Physical reads | Số dòng |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | Baseline | 28 | 28 | 831 | 0 | 60 |
+| 2 | Baseline | 27 | 28 | 831 | 0 | 60 |
+| 3 | Baseline | 27 | 28 | 831 | 0 | 60 |
+| 1 | Tối ưu (JOIN) | 4 | 5 | 20 (18 `LichHenPT` + 2 `LichSuCongTac`) | 0 | 61 |
+| 2 | Tối ưu (JOIN) | 5 | 5 | 20 (18 `LichHenPT` + 2 `LichSuCongTac`) | 0 | 61 |
+| 3 | Tối ưu (JOIN) | 4 | 5 | 20 (18 `LichHenPT` + 2 `LichSuCongTac`) | 0 | 61 |
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'LichHenPT_V5Bench'. Scan count 1, logical reads 590, physical reads 0, page server reads 0, read-a...
+Môi trường đo: container SQL Server 2022, `SET STATISTICS IO ON; SET STATISTICS TIME ON`,
+chạy 3 lần liên tiếp không `DBCC DROPCLEANBUFFERS` nên dữ liệu đã nằm trong buffer cache
+(`physical reads = 0`). Đây là số liệu của môi trường demo, không phải benchmark phần cứng
+độc lập.
 
-              SQL Server Execution Times:
-                CPU time = 10 ms,  elapsed time = 10 ms.
-10:57:50 PM  Started executing query at Line 115
-             SQL Server parse and compile time: 
-                CPU time = 1 ms, elapsed time = 1 ms.
+## Đối soát kết quả
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             === KT-06 Baseline-3 ===
+- RB-21: HLV 1 chuyển từ CN1 sang CN2 hiệu lực 16/06/2026. Baseline (lấy `LichHenPT.MaCN`)
+  gán 81 buổi của HLV 1 vào CN2; cách đúng tách thành CN1 = 40 buổi và CN2 = 41 buổi
+  (tổng 81 buổi). Vì vậy baseline có 60 nhóm, kết quả đúng có 61 nhóm.
+- `SoDongLech` giữa kết quả tối ưu và `HoaHongPT` đã lưu là `0`.
+- RB-26: `TongHoaHong` được tính khi truy vấn; ví dụ HLV 57 / MaCN 9 / tháng 6/2026:
+  `82 × 120000 = 9840000`.
+- Logical reads giảm 831 → 20 (khoảng 41,6 lần); elapsed giảm từ 27–28 ms xuống 4–5 ms;
+  CPU giảm từ 28 ms xuống 5 ms.
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'Workfile'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'LichHenPT_V5Bench'. Scan count 1, logical reads 590, physical reads 0, page server reads 0, read-a...
+## Trích log thô (rút gọn)
 
-              SQL Server Execution Times:
-                CPU time = 7 ms,  elapsed time = 7 ms.
-10:57:50 PM  Started executing query at Line 126
-             SQL Server parse and compile time: 
-                CPU time = 3 ms, elapsed time = 3 ms.
-             Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'sysidxstats'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead rea...
-             Table 'sysschobjs'. Scan count 0, logical reads 2, physical reads 0, page server reads 0, read-ahead read...
+```text
+== [4.1] SO DONG THUC TE ==
+ChiNhanh 12; NhanVien 120; HLV 60; LichSuCongTac 121; MucHoaHongPT 3;
+KyHoaHong 12; HoaHongPT 61; LichHenPT 84000; DanhGiaHLV 1000
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             Table 'LichHenPT_V5Bench'. Scan count 9, logical reads 589, physical reads 0, page server reads 0, read-a...
+== [4.1] KIEM TRA FK MO COI (tat ca phai = 0) ==
+11/11 dòng kiểm tra FK mồ côi = 0
 
-              SQL Server Execution Times:
-                CPU time = 105 ms,  elapsed time = 41 ms.
-10:57:50 PM  Started executing query at Line 140
-             SQL Server parse and compile time: 
-                CPU time = 5 ms, elapsed time = 5 ms.
+=== KT-06 Baseline-1 ===
+MaHLV=1, MaCN=2, SoBuoi=81
+Table 'LichHenPT'. Scan count 1, logical reads 831, physical reads 0
+CPU time = 28 ms,  elapsed time = 28 ms.
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             === KT-06 Optim-1 ===
+=== KT-06 Optim-1 ===
+Table 'LichHenPT'. Scan count 1, logical reads 18, physical reads 0
+Table 'LichSuCongTac'. Scan count 1, logical reads 2, physical reads 0
+CPU time = 5 ms,  elapsed time = 4 ms.
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'LichHenPT_V5Bench'. Scan count 1, logical reads 17, physical reads 0, page server reads 0, read-ah...
+== [KT-06] CAC NHOM LECH CHI NHANH GIUA BASELINE VA SAU (RB-21) ==
+MaHLV=1  MaCN_Baseline=2  SoBuoi_Baseline=81  MaCN_Dung=1  SoBuoi_Dung=40
 
-              SQL Server Execution Times:
-                CPU time = 143 ms,  elapsed time = 150 ms.
-10:57:50 PM  Started executing query at Line 157
-             SQL Server parse and compile time: 
-                CPU time = 3 ms, elapsed time = 3 ms.
+== [RB-26/28] SO DONG HoaHongPT LECH VOI KET QUA SAU (phai = 0) ==
+SoDongLech = 0
+```
 
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             === KT-06 Optim-2 ===
-
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'LichHenPT_V5Bench'. Scan count 1, logical reads 17, physical reads 0, page server reads 0, read-ah...
-
-              SQL Server Execution Times:
-                CPU time = 127 ms,  elapsed time = 132 ms.
-10:57:50 PM  Started executing query at Line 171
-             SQL Server parse and compile time: 
-                CPU time = 3 ms, elapsed time = 3 ms.
-
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             === KT-06 Optim-3 ===
-
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-             Table 'Worktable'. Scan count 0, logical reads 0, physical reads 0, page server reads 0, read-ahead reads...
-             Table 'LichHenPT_V5Bench'. Scan count 1, logical reads 17, physical reads 0, page server reads 0, read-ah...
-
-              SQL Server Execution Times:
-                CPU time = 148 ms,  elapsed time = 155 ms.
-10:57:50 PM  Started executing query at Line 185
-             SQL Server parse and compile time: 
-                CPU time = 0 ms, elapsed time = 0 ms.
-
-              SQL Server Execution Times:
-                CPU time = 0 ms,  elapsed time = 0 ms.
-10:57:50 PM  Started executing query at Line 189
-             == [KT-06] CAC NHOM LECH CHI NHANH GIUA BASELINE VA SAU (RB-21) ==
-10:57:50 PM  Started executing query at Line 220
-             == [RB-26/28] SO DONG HoaHongPT LECH VOI KET QUA SAU (phai = 0) ==
-10:57:50 PM  Started executing query at Line 247
-             == [RB-26] MAU TongHoaHong = SoBuoi * SoTien (tinh khi truy van) ==
-10:57:50 PM  Started executing query at Line 258
-             == HUONG DAN: bat Enable Actual Plan (MSSQL), chay toan bo script 1 lan de luu log Messages + 2 anh plan
-10:57:50 PM  Total execution time: 00:00:00.728
+Log đầy đủ của lần chạy: `/tmp/opencode/final_test_30_test_facility.sql.log` (không
+nằm trong repo). Các ảnh `docs/plan_baseline.png`, `docs/plan_optim.png` (và bản sao
+trong `app/public/plans/`) là ảnh tham khảo cũ, **không phải** Actual Plan của lần chạy
+27/12/2026. Lần đo này chạy bằng `sqlcmd` nên chưa xuất được ảnh Actual Execution Plan;
+không dùng ảnh cũ để khẳng định operator của lần đo mới.

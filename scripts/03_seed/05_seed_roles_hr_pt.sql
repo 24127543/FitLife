@@ -1,10 +1,19 @@
 /* =====================================================================
    05_seed_roles_hr_pt.sql - FitLife Hub / GD2
-   Bo sung du lieu cho cac bang con thieu:
+   Bo sung du lieu cho cac bang con va du lieu V5/KT-06:
    HLV, LeTan, NhanVienBanHang, QuanLyChiNhanh, LichSuCongTac,
    MucHoaHongPT, KyHoaHong, HoaHongPT, LichHenPT, DanhGiaHLV.
 
-   Idempotent (NOT EXISTS / kiem tra dem). Chay sau 01-04.
+   - LichSuCongTac: 120 dong ban dau + 1 dong dieu chuyen HLV 1 (CN1 -> CN2
+     hieu luc 16/06/2026) = 121 dong, khop kich ban RB-21/KT-06.
+   - KyHoaHong: 12 ky nam 2026 (Chua chot); MucHoaHongPT: 3 muc.
+   - LichHenPT: 84.000 dong (bang that, >= 70.000), phan bo theo 60 HLV va
+     gan MaCN theo chi nhanh hien tai de tai hien loi RB-21 tren baseline.
+   - HoaHongPT: goi sp_TinhHoaHongPT cho ky 6/2026 de sinh 61 dong
+     (60 HLV + HLV 1 tach 2 chi nhanh theo ngay day).
+   - DanhGiaHLV: 1.000 dong mau tren lich Da hoan thanh.
+
+   Idempotent (kiem tra NOT EXISTS / dem). Chay sau 01-04.
    ===================================================================== */
 USE FitLifeHub;
 GO
@@ -46,62 +55,69 @@ WHERE q.rn = 1
   AND NOT EXISTS (SELECT 1 FROM dbo.QuanLyChiNhanh x WHERE x.MaNV = q.MaNV OR x.MaCN = q.MaCN);
 GO
 
-/* 2) LichSuCongTac: moi NV 1 dong dang mo tai CN phan bo theo MaNV */
+/* 2) LichSuCongTac: moi NV 1 dong dang mo tai CN phan bo theo MaNV
+      (doi voi QuanLyChiNhanh dung dung MaCN da phan o tren) */
 INSERT INTO dbo.LichSuCongTac (MaNV, NgayBatDau, MaCN, NgayKetThuc)
 SELECT nv.MaNV,
        CAST('2025-01-01' AS DATE),
-       ((nv.MaNV - 1) % (SELECT COUNT(*) FROM dbo.ChiNhanh)) + (SELECT MIN(MaCN) FROM dbo.ChiNhanh),
+       COALESCE(
+           (SELECT q.MaCN FROM dbo.QuanLyChiNhanh q WHERE q.MaNV = nv.MaNV),
+           ((nv.MaNV - 1) % (SELECT COUNT(*) FROM dbo.ChiNhanh)) + (SELECT MIN(MaCN) FROM dbo.ChiNhanh)
+       ),
        NULL
 FROM dbo.NhanVien nv
 WHERE NOT EXISTS (SELECT 1 FROM dbo.LichSuCongTac ls WHERE ls.MaNV = nv.MaNV AND ls.NgayBatDau = '2025-01-01');
 GO
 
-/* 3) MucHoaHongPT (append-only) */
+/* 2b) Dieu chuyen HLV 1 tu CN1 sang CN2 hieu luc 16/06/2026 (KB-08/KT-06) */
+IF NOT EXISTS (
+    SELECT 1 FROM dbo.LichSuCongTac
+    WHERE MaNV = 1 AND NgayBatDau = '2025-01-01' AND NgayKetThuc = '2026-06-15'
+)
+BEGIN
+    UPDATE dbo.LichSuCongTac
+    SET NgayKetThuc = '2026-06-15'
+    WHERE MaNV = 1 AND NgayBatDau = '2025-01-01' AND NgayKetThuc IS NULL;
+END;
+GO
+
+IF NOT EXISTS (
+    SELECT 1 FROM dbo.LichSuCongTac
+    WHERE MaNV = 1 AND NgayBatDau = '2026-06-16'
+)
+BEGIN
+    INSERT INTO dbo.LichSuCongTac (MaNV, NgayBatDau, MaCN, NgayKetThuc)
+    VALUES (1, '2026-06-16', 2, NULL);
+END;
+GO
+
+/* 3) MucHoaHongPT (append-only): 3 muc, muc 2026-01-01 ap dung cho ky 6/2026 */
 INSERT INTO dbo.MucHoaHongPT (NgayApDung, SoTien)
 SELECT v.NgayApDung, v.SoTien
 FROM (VALUES
     (CAST('2025-01-01' AS DATE), CAST(100000 AS DECIMAL(18,0))),
-    (CAST('2026-01-01' AS DATE), CAST(120000 AS DECIMAL(18,0)))
+    (CAST('2026-01-01' AS DATE), CAST(120000 AS DECIMAL(18,0))),
+    (CAST('2026-10-01' AS DATE), CAST(140000 AS DECIMAL(18,0)))
 ) v(NgayApDung, SoTien)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.MucHoaHongPT m WHERE m.NgayApDung = v.NgayApDung);
 GO
 
-/* 4) KyHoaHong + HoaHongPT (mau) */
+/* 4) KyHoaHong: 12 ky nam 2026 (Chua chot de cho phep tinh/chot) */
 INSERT INTO dbo.KyHoaHong (Thang, Nam, TrangThai, NgayTinh)
-SELECT v.Thang, v.Nam, v.TrangThai, v.NgayTinh
-FROM (VALUES
-    (CAST(12 AS TINYINT), CAST(2025 AS SMALLINT), N'Đã chốt', CAST('2026-01-01T00:00:00' AS DATETIME2(0))),
-    (CAST(1 AS TINYINT), CAST(2026 AS SMALLINT), N'Đã chốt', CAST('2026-02-01T00:00:00' AS DATETIME2(0))),
-    (CAST(2 AS TINYINT), CAST(2026 AS SMALLINT), N'Chưa chốt', CAST(NULL AS DATETIME2(0)))
-) v(Thang, Nam, TrangThai, NgayTinh)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.KyHoaHong k WHERE k.Thang = v.Thang AND k.Nam = v.Nam);
+SELECT CAST(v.Thang AS TINYINT), CAST(2026 AS SMALLINT), N'Chưa chốt', NULL
+FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12)) AS v(Thang)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.KyHoaHong k WHERE k.Thang = v.Thang AND k.Nam = 2026);
 GO
 
-/* HoaHongPT: chi insert cho ky CHUA CHOT (trigger chan sua ky da chot) */
-INSERT INTO dbo.HoaHongPT (MaHLV, MaCN, Thang, Nam, SoBuoiHoanThanh, MucHoaHongApDung)
-SELECT h.MaNV, ls.MaCN, k.Thang, k.Nam,
-       (ABS(CHECKSUM(h.MaNV, k.Thang, k.Nam)) % 30) AS SoBuoiHoanThanh,
-       CASE WHEN k.Nam >= 2026 THEN 120000 ELSE 100000 END
-FROM dbo.HLV h
-JOIN dbo.LichSuCongTac ls ON ls.MaNV = h.MaNV AND ls.NgayKetThuc IS NULL
-JOIN dbo.KyHoaHong k ON k.TrangThai = N'Chưa chốt'
-WHERE NOT EXISTS (
-    SELECT 1 FROM dbo.HoaHongPT x
-    WHERE x.MaHLV = h.MaNV AND x.MaCN = ls.MaCN AND x.Thang = k.Thang AND x.Nam = k.Nam
-);
-GO
-
-/* 5) LichHenPT (seed mau >= 1000 dong, dung GoiDaMua PT 1-1 neu co; neu khong tao goi PT gia lap) */
+/* 5) LichHenPT: 84.000 dong, ngan hang 2026, 70% Da hoan thanh;
+      MaCN tren LichHenPT gan theo CN hien tai cua HLV (co y tai hien RB-21). */
 IF NOT EXISTS (SELECT 1 FROM dbo.LichHenPT)
 BEGIN
+    DECLARE @SoLichHenPT INT = 84000;
     DECLARE @CntHLV INT = (SELECT COUNT(*) FROM dbo.HLV);
-    DECLARE @MinHLV INT = (SELECT MIN(MaNV) FROM dbo.HLV);
-    DECLARE @CntCN  INT = (SELECT COUNT(*) FROM dbo.ChiNhanh);
-    DECLARE @MinCN  INT = (SELECT MIN(MaCN) FROM dbo.ChiNhanh);
 
     IF @CntHLV > 0
     BEGIN
-        /* Uu tien goi PT 1-1 da mua */
         IF OBJECT_ID('tempdb..#PTGoi') IS NOT NULL DROP TABLE #PTGoi;
         CREATE TABLE #PTGoi (rn INT PRIMARY KEY, MaGoiDM INT NOT NULL, MaHV INT NOT NULL);
         INSERT INTO #PTGoi (rn, MaGoiDM, MaHV)
@@ -115,48 +131,61 @@ BEGIN
         IF @CntPT > 0
         BEGIN
             ;WITH nums AS (
-                SELECT TOP (5000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
-                FROM sys.all_objects a CROSS JOIN sys.all_objects b
+                SELECT TOP (@SoLichHenPT) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
+                FROM sys.all_objects a CROSS JOIN sys.all_objects b CROSS JOIN sys.all_objects c
+            ),
+            hlv AS (
+                SELECT h.MaNV,
+                       ROW_NUMBER() OVER (ORDER BY h.MaNV) AS rn,
+                       ls.MaCN AS MaCNHienTai
+                FROM dbo.HLV h
+                JOIN dbo.LichSuCongTac ls
+                  ON ls.MaNV = h.MaNV AND ls.NgayKetThuc IS NULL
             ),
             src AS (
                 SELECT n,
                        ((n - 1) % @CntPT) + 1 AS grn,
-                       ((n - 1) % @CntHLV) + 1 AS hrn,
-                       ((n - 1) % @CntCN) + 1 AS crn
+                       ((n - 1) % @CntHLV) + 1 AS hrn
                 FROM nums
             )
             INSERT INTO dbo.LichHenPT (MaHV, MaGoiDM, MaHLV, MaCN, ThoiGianBatDau, TrangThai)
-            SELECT p.MaHV, p.MaGoiDM,
-                   h.MaNV,
-                   c.MaCN,
+            SELECT p.MaHV, p.MaGoiDM, h.MaNV, h.MaCNHienTai,
                    DATEADD(MINUTE, (s.n % 8) * 60,
-                       DATEADD(DAY, (s.n % 365), CAST('2026-01-01T08:00:00' AS DATETIME2(3)))) AS ThoiGianBatDau,
-                   CASE WHEN (s.n % 10) < 7 THEN N'Đã hoàn thành'
-                        WHEN (s.n % 10) < 9 THEN N'Đã đặt'
+                       DATEADD(DAY, (s.n - 1) % 365, CAST('2026-01-01T08:00:00' AS DATETIME2(3)))) AS ThoiGianBatDau,
+                   CASE WHEN ((s.n / @CntHLV) % 10) < 7 THEN N'Đã hoàn thành'
+                        WHEN ((s.n / @CntHLV) % 10) < 9 THEN N'Đã đặt'
                         ELSE N'Hủy' END
             FROM src s
             JOIN #PTGoi p ON p.rn = s.grn
-            JOIN (SELECT MaNV, ROW_NUMBER() OVER (ORDER BY MaNV) rn FROM dbo.HLV) h ON h.rn = s.hrn
-            JOIN (SELECT MaCN, ROW_NUMBER() OVER (ORDER BY MaCN) rn FROM dbo.ChiNhanh) c ON c.rn = s.crn;
+            JOIN hlv h ON h.rn = s.hrn;
         END
         ELSE
         BEGIN
             /* Fallback: tao lich tu GoiDaMua bat ky (van thoa FK) */
-            ;WITH g AS (
-                SELECT TOP (5000) MaGoiDM, MaHV, ROW_NUMBER() OVER (ORDER BY MaGoiDM) AS rn
+            ;WITH nums AS (
+                SELECT TOP (@SoLichHenPT) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
+                FROM sys.all_objects a CROSS JOIN sys.all_objects b CROSS JOIN sys.all_objects c
+            ),
+            g AS (
+                SELECT MaGoiDM, MaHV, ROW_NUMBER() OVER (ORDER BY MaGoiDM) AS rn
                 FROM dbo.GoiDaMua
+            ),
+            hlv AS (
+                SELECT h.MaNV, ROW_NUMBER() OVER (ORDER BY h.MaNV) AS rn,
+                       ls.MaCN AS MaCNHienTai
+                FROM dbo.HLV h
+                JOIN dbo.LichSuCongTac ls ON ls.MaNV = h.MaNV AND ls.NgayKetThuc IS NULL
             )
             INSERT INTO dbo.LichHenPT (MaHV, MaGoiDM, MaHLV, MaCN, ThoiGianBatDau, TrangThai)
-            SELECT g.MaHV, g.MaGoiDM,
-                   h.MaNV, c.MaCN,
-                   DATEADD(MINUTE, (g.rn % 8) * 60,
-                       DATEADD(DAY, (g.rn % 365), CAST('2026-01-01T08:00:00' AS DATETIME2(3)))),
-                   CASE WHEN (g.rn % 10) < 7 THEN N'Đã hoàn thành'
-                        WHEN (g.rn % 10) < 9 THEN N'Đã đặt'
+            SELECT g.MaHV, g.MaGoiDM, h.MaNV, h.MaCNHienTai,
+                   DATEADD(MINUTE, (s.n % 8) * 60,
+                       DATEADD(DAY, (s.n - 1) % 365, CAST('2026-01-01T08:00:00' AS DATETIME2(3)))),
+                   CASE WHEN ((s.n / @CntHLV) % 10) < 7 THEN N'Đã hoàn thành'
+                        WHEN ((s.n / @CntHLV) % 10) < 9 THEN N'Đã đặt'
                         ELSE N'Hủy' END
-            FROM g
-            JOIN (SELECT MaNV, ROW_NUMBER() OVER (ORDER BY MaNV) rn FROM dbo.HLV) h ON h.rn = ((g.rn - 1) % @CntHLV) + 1
-            JOIN (SELECT MaCN, ROW_NUMBER() OVER (ORDER BY MaCN) rn FROM dbo.ChiNhanh) c ON c.rn = ((g.rn - 1) % @CntCN) + 1;
+            FROM nums s
+            JOIN g ON g.rn = ((s.n - 1) % (SELECT COUNT(*) FROM g)) + 1
+            JOIN hlv h ON h.rn = ((s.n - 1) % @CntHLV) + 1;
         END
 
         DROP TABLE IF EXISTS #PTGoi;
@@ -164,7 +193,12 @@ BEGIN
 END
 GO
 
-/* 6) DanhGiaHLV (cho mot phan lich da hoan thanh) */
+/* 6) HoaHongPT cho ky 6/2026: goi sp_TinhHoaHongPT (khong cong don, tinh CN theo ngay day) */
+IF NOT EXISTS (SELECT 1 FROM dbo.HoaHongPT WHERE Thang = 6 AND Nam = 2026)
+    EXEC dbo.sp_TinhHoaHongPT @Thang = 6, @Nam = 2026;
+GO
+
+/* 7) DanhGiaHLV (1.000 dong mau tren lich Da hoan thanh) */
 IF NOT EXISTS (SELECT 1 FROM dbo.DanhGiaHLV)
 BEGIN
     INSERT INTO dbo.DanhGiaHLV (MaLichHen, DiemDanhGia, NhanXet, NgayDG)
@@ -197,6 +231,8 @@ SELECT N'FK_HLV_NhanVien' AS KiemTra, COUNT(*) AS MoCoi FROM dbo.HLV h LEFT JOIN
 UNION ALL SELECT N'FK_LichSuCongTac_NV', COUNT(*) FROM dbo.LichSuCongTac ls LEFT JOIN dbo.NhanVien nv ON nv.MaNV=ls.MaNV WHERE nv.MaNV IS NULL
 UNION ALL SELECT N'FK_LichSuCongTac_CN', COUNT(*) FROM dbo.LichSuCongTac ls LEFT JOIN dbo.ChiNhanh cn ON cn.MaCN=ls.MaCN WHERE cn.MaCN IS NULL
 UNION ALL SELECT N'FK_HoaHongPT_HLV', COUNT(*) FROM dbo.HoaHongPT hh LEFT JOIN dbo.HLV h ON h.MaNV=hh.MaHLV WHERE h.MaNV IS NULL
+UNION ALL SELECT N'FK_HoaHongPT_CN', COUNT(*) FROM dbo.HoaHongPT hh LEFT JOIN dbo.ChiNhanh cn ON cn.MaCN=hh.MaCN WHERE cn.MaCN IS NULL
+UNION ALL SELECT N'FK_HoaHongPT_Ky', COUNT(*) FROM dbo.HoaHongPT hh LEFT JOIN dbo.KyHoaHong k ON k.Thang=hh.Thang AND k.Nam=hh.Nam WHERE k.Thang IS NULL
 UNION ALL SELECT N'FK_LichHenPT_GoiDaMua(HV)', COUNT(*) FROM dbo.LichHenPT lh LEFT JOIN dbo.GoiDaMua g ON g.MaGoiDM=lh.MaGoiDM AND g.MaHV=lh.MaHV WHERE g.MaGoiDM IS NULL
 UNION ALL SELECT N'FK_LichHenPT_HLV', COUNT(*) FROM dbo.LichHenPT lh LEFT JOIN dbo.HLV h ON h.MaNV=lh.MaHLV WHERE h.MaNV IS NULL
 UNION ALL SELECT N'FK_DanhGiaHLV_LichHenPT', COUNT(*) FROM dbo.DanhGiaHLV dg LEFT JOIN dbo.LichHenPT lh ON lh.MaLichHen=dg.MaLichHen WHERE lh.MaLichHen IS NULL;
