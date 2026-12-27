@@ -40,9 +40,11 @@ IF EXISTS (SELECT 1 FROM dbo.GoiDichVu
 
 /* Baseline stub can thiet de goi sp_GoiDichVu_QuanLy. */
 IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = 1)
-    INSERT dbo.ChiNhanh (MaCN, TenCN) VALUES (1, N'CN test RB-38');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai)
+    VALUES (1, N'CN test RB-38', N'Test', '0900000001', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
 IF NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = 1)
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (1, N'NV test RB-38');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu)
+    VALUES (1, N'NV test RB-38', '0900000001', 10000000, N'Đang làm', N'Nhân viên bán hàng');
 GO
 
 DECLARE @Ok BIT, @Err INT, @ErrNo INT, @MaGoiMoi INT;

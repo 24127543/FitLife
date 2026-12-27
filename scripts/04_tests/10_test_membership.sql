@@ -85,8 +85,10 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [F3] fn_CoGoiHieuLuc ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN F3', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV F3');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai)
+    VALUES (-9001, N'CN F3', N'Test', '0909001001', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu)
+    VALUES (-9001, N'NV F3', '0919001001', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV F3', N'Nam', '1990-01-01', '700000000003', '0999000003', '2020-01-01', 0);
     DECLARE @HV_F3 INT = SCOPE_IDENTITY();
@@ -118,8 +120,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [F4] fn_SoBuoiPTConLai ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN F4', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV F4');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN F4', N'Test', '0904881431', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV F4', '0917978919', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV F4', N'Nam', '1990-01-01', '700000000004', '0999000004', '2020-01-01', 0);
     DECLARE @HV_F4 INT = SCOPE_IDENTITY();
@@ -211,8 +213,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [P3] usp_Tao_GoiDaMua (thanh cong) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN P3', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV P3');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN P3', N'Test', '0906403438', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV P3', '0918145585', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV P3', N'Nam', '1990-01-01', '700000000031', '0999000031', '2020-01-01', 0);
     DECLARE @HV_P3 INT = SCOPE_IDENTITY();
@@ -249,8 +251,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [P4] usp_Tao_GoiDaMua (thieu tien ich -> 50004) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN P4', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV P4');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN P4', N'Test', '0900041798', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV P4', '0917991408', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV P4', N'Nam', '1990-01-01', '700000000041', '0999000041', '2020-01-01', 0);
     DECLARE @HV_P4 INT = SCOPE_IDENTITY();
@@ -283,8 +285,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [P5] usp_Loyalty_GhiDiem (duoi 100k -> 0 diem) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN P5', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV P5');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN P5', N'Test', '0907739465', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV P5', '0914520420', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV P5', N'Nam', '1990-01-01', '700000000051', '0999000051', '2020-01-01', 0);
     DECLARE @HV_P5 INT = SCOPE_IDENTITY();
@@ -312,8 +314,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [P6] usp_Loyalty_GhiDiem (200 diem + nang hang) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN P6', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV P6');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN P6', N'Test', '0903930473', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV P6', '0916011624', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV P6', N'Nam', '1990-01-01', '700000000061', '0999000061', '2020-01-01', 0);
     DECLARE @HV_P6 INT = SCOPE_IDENTITY();
@@ -345,8 +347,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [J1] usp_Job_HetHanGoi ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN J1', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV J1');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN J1', N'Test', '0909243858', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV J1', '0917178798', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV J1', N'Nam', '1990-01-01', '700000000071', '0999000071', '2020-01-01', 0);
     DECLARE @HV_J1 INT = SCOPE_IDENTITY();
@@ -386,8 +388,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [J2] usp_Job_HetHanDiem ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN J2', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV J2');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN J2', N'Test', '0902005027', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV J2', '0914641705', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV J2', N'Nam', '1990-01-01', '700000000081', '0999000081', '2020-01-01', 300);
     DECLARE @HV_J2 INT = SCOPE_IDENTITY();
@@ -451,8 +453,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [T2a] trg_GoiDaMua_BaoVe (DELETE -> 50019) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T2', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T2');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T2', N'Test', '0907673105', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T2', '0919272458', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T2', N'Nam', '1990-01-01', '000000000101', '0900000101', '2020-01-01', 0);
     DECLARE @HV_T2 INT = SCOPE_IDENTITY();
@@ -486,8 +488,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [T2b] trg_GoiDaMua_BaoVe (UPDATE NgayHetHan -> 50019) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T2b', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T2b');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T2b', N'Test', '0902268256', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T2b', '0912905546', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T2b', N'Nam', '1990-01-01', '000000000102', '0900000102', '2020-01-01', 0);
     DECLARE @HV_T2b INT = SCOPE_IDENTITY();
@@ -521,8 +523,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [T2c] trg_GoiDaMua_BaoVe (UPDATE TrangThai -> PASS) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T2c', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T2c');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T2c', N'Test', '0902712907', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T2c', '0910864909', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T2c', N'Nam', '1990-01-01', '000000000103', '0900000103', '2020-01-01', 0);
     DECLARE @HV_T2c INT = SCOPE_IDENTITY();
@@ -596,8 +598,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [T4a] trg_LichSuDiem_BaoVe (DELETE -> 50019) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T4', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T4');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T4', N'Test', '0902172236', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T4', '0914928392', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T4', N'Nam', '1990-01-01', '000000000121', '0900000121', '2020-01-01', 0);
     DECLARE @HV_T4 INT = SCOPE_IDENTITY();
@@ -623,8 +625,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T4b', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T4b');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T4b', N'Test', '0906825080', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T4b', '0916258180', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T4b', N'Nam', '1990-01-01', '000000000122', '0900000122', '2020-01-01', 0);
     DECLARE @HV_T4b INT = SCOPE_IDENTITY();
@@ -650,8 +652,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T4c', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T4c');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T4c', N'Test', '0901974825', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T4c', '0914508715', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T4c', N'Nam', '1990-01-01', '000000000123', '0900000123', '2020-01-01', 0);
     DECLARE @HV_T4c INT = SCOPE_IDENTITY();
@@ -680,8 +682,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T4d', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T4d');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T4d', N'Test', '0905350987', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T4d', '0919158062', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T4d', N'Nam', '1990-01-01', '000000000124', '0900000124', '2020-01-01', 0);
     DECLARE @HV_T4d INT = SCOPE_IDENTITY();
@@ -709,8 +711,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 PRINT N'== [T5a] trg_GoiDichVu_KhoaThongSo (doi ThoiHan goi da ban -> 50019) ==';
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T5', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T5');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T5', N'Test', '0906180131', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T5', '0916596900', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T5', N'Nam', '1990-01-01', '000000000131', '0900000131', '2020-01-01', 0);
     DECLARE @HV_T5 INT = SCOPE_IDENTITY();
@@ -742,8 +744,8 @@ IF @@TRANCOUNT > 0 ROLLBACK;
 
 BEGIN TRAN;
 BEGIN TRY
-    INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN T5b', N'Đang hoạt động');
-    INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9001, N'NV T5b');
+    INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai) VALUES (-9001, N'CN T5b', N'Test', '0909390513', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
+    INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu) VALUES (-9001, N'NV T5b', '0913762980', 10000000, N'Đang làm', N'Nhân viên bán hàng');
     INSERT dbo.HoiVien (HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, NgayDangKy, DiemTichLuy)
     VALUES (N'HV T5b', N'Nam', '1990-01-01', '000000000132', '0900000132', '2020-01-01', 0);
     DECLARE @HV_T5b INT = SCOPE_IDENTITY();

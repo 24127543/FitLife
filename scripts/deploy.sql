@@ -12,10 +12,10 @@
 PRINT N'== [0] RESET DB ==';
 :r 00_reset_db.sql
 
-PRINT N'== [1] SCHEMA ==';
+PRINT N'== [1] SCHEMA (OPTIMIZED - partition + indexes) ==';
 :r 01_schema/01_tables.sql
-:r 01_schema/04_facility_v5_tables.sql
 :r 01_schema/03_partition_checkin.sql
+-- :r 01_schema/04_facility_v5_tables.sql -- mock/benchmark (Tài); xem như không tồn tại, bỏ khỏi deploy chuẩn Chương 2
 :r 01_schema/02_indexes.sql
 
 PRINT N'== [2] PROGRAMMABILITY ==';

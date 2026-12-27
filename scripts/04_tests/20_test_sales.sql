@@ -44,21 +44,26 @@ AS
 BEGIN
     SET NOCOUNT ON;
     IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = -9001)
-        INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9001, N'CN Sales Test', N'Đang hoạt động');
+        INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai)
+        VALUES (-9001, N'CN Sales Test', N'Test', '0900009001', '06:00:00', '22:00:00', 100, N'Đang hoạt động');
     ELSE
-        UPDATE dbo.ChiNhanh SET TrangThai = N'Đang hoạt động' WHERE MaCN = -9001;
+        UPDATE dbo.ChiNhanh
+        SET TenCN=N'CN Sales Test', DiaChi=N'Test', SDT='0900009001', GioMo='06:00:00', GioDong='22:00:00', SucChua=100, TrangThai=N'Đang hoạt động'
+        WHERE MaCN = -9001;
 
     IF NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = -9001)
-        INSERT dbo.NhanVien (MaNV, HoTen, TrangThai, ChucVu)
-        VALUES (-9001, N'NV Sales Test', N'Đang làm', N'Lễ tân');
+        INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu)
+        VALUES (-9001, N'NV Sales Test', '0900009001', 10000000, N'Đang làm', N'Lễ tân');
     ELSE
-        UPDATE dbo.NhanVien SET TrangThai = N'Đang làm', ChucVu = N'Lễ tân' WHERE MaNV = -9001;
+        UPDATE dbo.NhanVien
+        SET HoTen=N'NV Sales Test', SDT='0900009001', LuongCoBan=10000000, TrangThai=N'Đang làm', ChucVu=N'Lễ tân'
+        WHERE MaNV = -9001;
 
     IF NOT EXISTS (SELECT 1 FROM dbo.LichSuCongTac WHERE MaNV = -9001 AND MaCN = -9001)
         INSERT dbo.LichSuCongTac (MaNV, MaCN, NgayBatDau, NgayKetThuc)
         VALUES (-9001, -9001, '2020-01-01', NULL);
 
-    INSERT dbo.SanPham (TenSP, GiaBan) VALUES (N'SP Sales Test', @GiaSP);
+    INSERT dbo.SanPham (TenSP, GiaBan, LoaiSP) VALUES (N'SP Sales Test', @GiaSP, N'Test');
     SET @MaSP = SCOPE_IDENTITY();
     INSERT dbo.TonKho (MaSP, MaCN, SoLuongTon) VALUES (@MaSP, -9001, @Ton);
 

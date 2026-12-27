@@ -55,8 +55,10 @@ GO
    1) ChiNhanh (12) va NhanVien (120) - bo sung idempotent, chi dung cot stub
       hien co trong 01_tables.sql de tuong thich khi schema owner nang cap sau.
    --------------------------------------------------------------------- */
-INSERT INTO dbo.ChiNhanh (MaCN, TenCN, TrangThai)
-SELECT v.MaCN, v.TenCN, N'Đang hoạt động'
+INSERT INTO dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai)
+SELECT v.MaCN, v.TenCN, N'Địa chỉ ' + v.TenCN,
+       '090' + RIGHT('0000000' + CAST(v.MaCN AS VARCHAR(7)), 7),
+       '06:00:00', '22:00:00', 200, N'Đang hoạt động'
 FROM (VALUES
     (1,  N'Chi nhánh 01'), (2,  N'Chi nhánh 02'), (3,  N'Chi nhánh 03'),
     (4,  N'Chi nhánh 04'), (5,  N'Chi nhánh 05'), (6,  N'Chi nhánh 06'),
@@ -70,8 +72,16 @@ GO
     SELECT ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS MaNV
     FROM sys.all_objects
 )
-INSERT INTO dbo.NhanVien (MaNV, HoTen)
-SELECT so.MaNV, N'NV ' + RIGHT(N'000' + CAST(so.MaNV AS NVARCHAR(3)), 3)
+INSERT INTO dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu)
+SELECT so.MaNV,
+       N'NV ' + RIGHT(N'000' + CAST(so.MaNV AS NVARCHAR(3)), 3),
+       '091' + RIGHT('0000000' + CAST(so.MaNV AS VARCHAR(7)), 7),
+       10000000,
+       N'Đang làm',
+       CASE WHEN so.MaNV <= 60 THEN N'HLV'
+            WHEN so.MaNV <= 80 THEN N'Lễ tân'
+            WHEN so.MaNV <= 100 THEN N'Nhân viên bán hàng'
+            ELSE N'Quản lý chi nhánh' END
 FROM so
 WHERE so.MaNV <= 120
   AND NOT EXISTS (SELECT 1 FROM dbo.NhanVien nv WHERE nv.MaNV = so.MaNV);
