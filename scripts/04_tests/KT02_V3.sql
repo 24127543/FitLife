@@ -47,13 +47,6 @@ EXEC dbo.usp_TongHop_DoanhThu
 SET STATISTICS IO ON;
 SET STATISTICS TIME ON;
 
--------------------------------------------------------------------------------
--- KT-02 / BASELINE: tinh doanh thu tu HoaDon JOIN ChiTietHoaDon
--- GiamGia duoc tru mot lan tren moi hoa don.
--- Chay dung mot lan.
--------------------------------------------------------------------------------
-PRINT N'KT-02 | BASELINE | CHAY 1 LAN';
-
 ;WITH DoanhThuTungHoaDon AS
 (
     SELECT
@@ -77,25 +70,3 @@ FROM DoanhThuTungHoaDon
 GROUP BY NgayLap
 ORDER BY NgayLap
 OPTION (RECOMPILE);
-
--------------------------------------------------------------------------------
--- KT-02 / TOI UU: doc bang TongHopDoanhThuNgay theo (MaCN, Ngay)
--- Chay dung mot lan.
--------------------------------------------------------------------------------
-PRINT N'KT-02 | TOI UU | CHAY 1 LAN';
-
-SELECT
-    Ngay,
-    SoHoaDon,
-    TongDoanhThu
-FROM dbo.TongHopDoanhThuNgay
-WHERE MaCN = @MaCN
-  AND Ngay >= @TuNgay
-  AND Ngay < @DenNgay
-ORDER BY Ngay
-OPTION (RECOMPILE);
-
-SET STATISTICS IO OFF;
-SET STATISTICS TIME OFF;
-
-PRINT N'HOAN TAT KT-02. Hay doi chieu ket qua Baseline va Toi uu.';
