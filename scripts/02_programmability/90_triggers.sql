@@ -142,3 +142,34 @@ BEGIN
         THROW 50019, N'Gói đã bán, không được đổi loại, thời hạn, số buổi.', 1;
 END;
 GO
+
+-- ============================================
+-- Đối tượng: dbo.trg_LichHenPT_ChongTrungLich (OWNER: Tony - M3 / KT-05)
+-- Mục đích: Chốt chặn cuối ở mức bảng: cấm 2 lịch PT trạng thái 'Đã đặt'
+--           của cùng 1 HLV bị giao nhau về khoảng thời gian.
+-- ============================================
+CREATE OR ALTER TRIGGER dbo.trg_LichHenPT_ChongTrungLich
+ON dbo.LichHenPT
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM inserted WHERE TrangThai = N'Đã đặt' AND MaHLV IS NOT NULL)
+        RETURN;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted AS i
+        JOIN dbo.LichHenPT AS cur
+          ON cur.MaHLV = i.MaHLV
+         AND cur.MaLichHen <> i.MaLichHen
+         AND cur.TrangThai = N'Đã đặt'
+        WHERE i.TrangThai = N'Đã đặt'
+          AND i.MaHLV IS NOT NULL
+          AND i.ThoiGianBatDau < ISNULL(cur.ThoiGianKetThuc, DATEADD(MINUTE, 60, cur.ThoiGianBatDau))
+          AND ISNULL(i.ThoiGianKetThuc, DATEADD(MINUTE, 60, i.ThoiGianBatDau)) > cur.ThoiGianBatDau
+    )
+        THROW 50318, N'KT-05: HLV đã có lịch đặt trùng khung giờ (trigger bảo vệ).', 1;
+END;
+GO
