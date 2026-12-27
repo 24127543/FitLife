@@ -6,8 +6,8 @@
    Nguon lien quan (khong lap lai o day):
      - dbo.HangThanhVien (3 hang: SIL/GLD/PLT) va dbo.GoiDichVu (12 goi):
        da seed trong 03_seed/01_seed_catalog.sql.
-     - dbo.ChiNhanh (12) va dbo.NhanVien (120): da seed trong 03_seed/05_seed_facility_v5.sql
-       cua Tai (khong sua file cua owner khac).
+     - dbo.ChiNhanh (12) va dbo.NhanVien (120): duoc dam bao boi 03_seed_transactions.sql / 05_seed_roles_hr_pt.sql
+       (co the da co san tu seed truoc).
 
    Du lieu:
      - 40.050 HoiVien, ma CCCD/SDTHV tao deterministic theo stt 1..40050

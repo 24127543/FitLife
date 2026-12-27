@@ -10,6 +10,19 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
+/* ---------------------------------------------------------------------
+   Type dùng cho usp_ThanhToan_HoaDon (không phải index/partition optimization)
+   --------------------------------------------------------------------- */
+IF TYPE_ID(N'dbo.tvp_DongHoaDon') IS NULL
+    CREATE TYPE dbo.tvp_DongHoaDon AS TABLE (
+        STT     SMALLINT    NOT NULL PRIMARY KEY,
+        MaSP    INT         NULL,
+        MaGoi   INT         NULL,
+        SoLuong INT         NOT NULL
+    );
+GO
+
+
 
 /* ---------------------------------------------------------------------
    HangThanhVien
@@ -114,25 +127,6 @@ CREATE TABLE dbo.SanPham
 GO
 
 /* ---------------------------------------------------------------------
-   TonKho - tồn kho sản phẩm theo chi nhánh (Chương 2.4 / KB-02)
-   Lưu ý: báo cáo ghi MaCN SMALLINT nhưng ChiNhanh.MaCN là INT => dùng INT để khớp FK cha.
-   --------------------------------------------------------------------- */
-IF OBJECT_ID(N'dbo.TonKho', N'U') IS NULL
-CREATE TABLE dbo.TonKho
-(
-    MaSP       INT NOT NULL,
-    MaCN       INT NOT NULL,
-    SoLuongTon INT NOT NULL,
-    CONSTRAINT PK_TonKho PRIMARY KEY CLUSTERED (MaSP, MaCN),
-    CONSTRAINT FK_TonKho_SanPham  FOREIGN KEY (MaSP) REFERENCES dbo.SanPham (MaSP) ON DELETE NO ACTION ON UPDATE NO ACTION,
-    CONSTRAINT FK_TonKho_ChiNhanh FOREIGN KEY (MaCN) REFERENCES dbo.ChiNhanh (MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION,
-    CONSTRAINT CK_TonKho_SoLuongTon CHECK (SoLuongTon >= 0)
-);
-GO
-
-
-
-/* ---------------------------------------------------------------------
    ChiNhanh (Chương 2.1)
    --------------------------------------------------------------------- */
 IF OBJECT_ID(N'dbo.ChiNhanh', N'U') IS NULL
@@ -150,6 +144,23 @@ CREATE TABLE dbo.ChiNhanh
     CONSTRAINT CK_ChiNhanh_GioMoDong CHECK (GioMo < GioDong),
     CONSTRAINT CK_ChiNhanh_SucChua CHECK (SucChua > 0),
     CONSTRAINT CK_ChiNhanh_TrangThai CHECK (TrangThai IN (N'Đang hoạt động', N'Tạm đóng'))
+);
+GO
+
+/* ---------------------------------------------------------------------
+   TonKho - tồn kho sản phẩm theo chi nhánh (Chương 2.4 / KB-02)
+   Lưu ý: báo cáo ghi MaCN SMALLINT nhưng ChiNhanh.MaCN là INT => dùng INT để khớp FK cha.
+   --------------------------------------------------------------------- */
+IF OBJECT_ID(N'dbo.TonKho', N'U') IS NULL
+CREATE TABLE dbo.TonKho
+(
+    MaSP       INT NOT NULL,
+    MaCN       INT NOT NULL,
+    SoLuongTon INT NOT NULL,
+    CONSTRAINT PK_TonKho PRIMARY KEY CLUSTERED (MaSP, MaCN),
+    CONSTRAINT FK_TonKho_SanPham  FOREIGN KEY (MaSP) REFERENCES dbo.SanPham (MaSP) ON DELETE NO ACTION ON UPDATE NO ACTION,
+    CONSTRAINT FK_TonKho_ChiNhanh FOREIGN KEY (MaCN) REFERENCES dbo.ChiNhanh (MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION,
+    CONSTRAINT CK_TonKho_SoLuongTon CHECK (SoLuongTon >= 0)
 );
 GO
 
