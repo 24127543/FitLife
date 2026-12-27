@@ -12,10 +12,10 @@ const entityRoutes = require('./routes/entities');
 const app = express();
 const PORT = parseInt(process.env.PORT || '3000', 10);
 
-const ALLOWED_BOOKING_TABLES = new Set(['LichHenPT_V5Bench', 'LichHenPT']);
+const ALLOWED_BOOKING_TABLES = new Set(['LichHenPT']);
 const BOOKING_TABLE = ALLOWED_BOOKING_TABLES.has(process.env.BOOKING_TABLE)
   ? process.env.BOOKING_TABLE
-  : 'LichHenPT_V5Bench';
+  : 'LichHenPT';
 
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));

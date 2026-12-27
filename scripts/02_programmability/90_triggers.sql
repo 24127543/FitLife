@@ -1,9 +1,10 @@
 -- OWNER: Integrator (or split per module)
 /*********************************************************************************
  * File:      90_triggers.sql
- * Loại:      Trigger (5 đối tượng: trg_HoiVien_CamXoa, trg_GoiDaMua_BaoVe,
- *            trg_LichSuHang_BaoVe, trg_LichSuDiem_BaoVe, trg_GoiDichVu_KhoaThongSo;
- *            nguồn: docs/FitLife_SQL_M2.md mục 5)
+ * Loại:      Trigger (7 đối tượng: 5 trigger bảo vệ M2/M4 trg_HoiVien_CamXoa,
+ *            trg_GoiDaMua_BaoVe, trg_LichSuHang_BaoVe, trg_LichSuDiem_BaoVe,
+ *            trg_GoiDichVu_KhoaThongSo, trg_CheckIn_MotLuotMo và
+ *            trg_LichHenPT_ChongTrungLich cho M3)
  * Schema:    dbo
  * Tác dụng:  Chốt chặn cuối: cấm xóa/sửa dữ liệu lịch sử, bảo vệ gói đã mua và thông số gói đã bán.
  * Input:     Bảng ảo inserted / deleted của từng bảng
@@ -56,10 +57,23 @@ BEGIN
     IF NOT EXISTS (SELECT 1 FROM inserted)
         THROW 50019, N'Không được xóa gói đã mua.', 1;
 
-    -- Bước 3: Validate chỉ được đổi TrangThai: so sánh tập hợp các cột còn lại giữa inserted và deleted
-    IF EXISTS (SELECT MaGoiDM, NgayBatDau, NgayHetHan, MaHV, MaGoi, MaHD, STT FROM inserted
-               EXCEPT
-               SELECT MaGoiDM, NgayBatDau, NgayHetHan, MaHV, MaGoi, MaHD, STT FROM deleted)
+    -- Bước 3: Validate chỉ được đổi TrangThai: so sánh tập hợp các cột còn lại giữa inserted và deleted.
+    --          Dùng UPDATE() cho PK và HASH JOIN theo PK MaGoiDM để tránh so sánh chéo tập hợp lớn.
+    IF UPDATE(MaGoiDM)
+        THROW 50019, N'Chỉ được sửa TrangThai.', 1;
+
+    DECLARE @ViPham BIT = 0;
+    SELECT TOP (1) @ViPham = 1
+    FROM inserted AS i
+    JOIN deleted AS d ON d.MaGoiDM = i.MaGoiDM
+    WHERE i.NgayBatDau <> d.NgayBatDau
+       OR i.NgayHetHan <> d.NgayHetHan
+       OR i.MaHV <> d.MaHV
+       OR i.MaGoi <> d.MaGoi
+       OR i.MaHD <> d.MaHD
+       OR i.STT <> d.STT
+    OPTION (HASH JOIN);
+    IF @ViPham = 1
         THROW 50019, N'Chỉ được sửa TrangThai.', 1;
 END;
 GO
@@ -105,14 +119,20 @@ BEGIN
         THROW 50019, N'Không được xóa sổ điểm.', 1;
 
     -- Bước 3: Validate cấm đổi các cột nghiệp vụ (MaHD, MaHV, ThoiDiem, SoDiem)
-    --          và chỉ cho phép TrangThaiXet đi một chiều Còn hạn → Hết hạn → lỗi 50019
-    IF EXISTS (SELECT MaHD, MaHV, ThoiDiem, SoDiem FROM inserted
-               EXCEPT
-               SELECT MaHD, MaHV, ThoiDiem, SoDiem FROM deleted)
-       OR EXISTS (SELECT 1 FROM inserted AS i
-                  JOIN deleted AS d ON d.MaHD = i.MaHD
-                  WHERE i.TrangThaiXet <> d.TrangThaiXet
-                    AND NOT (d.TrangThaiXet = N'Còn hạn' AND i.TrangThaiXet = N'Hết hạn'))
+    --          và chỉ cho phép TrangThaiXet đi một chiều Còn hạn → Hết hạn → lỗi 50019.
+    --          Dùng UPDATE() cho cột bất biến và HASH JOIN theo PK MaHD cho trạng thái
+    --          để tránh so sánh chéo tập hợp lớn khi job cập nhật hàng loạt.
+    IF UPDATE(MaHD) OR UPDATE(MaHV) OR UPDATE(ThoiDiem) OR UPDATE(SoDiem)
+        THROW 50019, N'Sổ điểm chỉ được đổi Còn hạn sang Hết hạn.', 1;
+
+    DECLARE @ViPham BIT = 0;
+    SELECT TOP (1) @ViPham = 1
+    FROM inserted AS i
+    JOIN deleted AS d ON d.MaHD = i.MaHD
+    WHERE i.TrangThaiXet <> d.TrangThaiXet
+      AND NOT (d.TrangThaiXet = N'Còn hạn' AND i.TrangThaiXet = N'Hết hạn')
+    OPTION (HASH JOIN);
+    IF @ViPham = 1
         THROW 50019, N'Sổ điểm chỉ được đổi Còn hạn sang Hết hạn.', 1;
 END;
 GO
@@ -144,9 +164,36 @@ END;
 GO
 
 -- ============================================
--- Đối tượng: dbo.trg_LichHenPT_ChongTrungLich (OWNER: Tony - M3 / KT-05)
--- Mục đích: Chốt chặn cuối ở mức bảng: cấm 2 lịch PT trạng thái 'Đã đặt'
---           của cùng 1 HLV bị giao nhau về khoảng thời gian.
+-- Đối tượng: dbo.trg_CheckIn_MotLuotMo
+-- Mục đích: Bảo đảm mỗi hội viên chỉ có tối đa 1 lượt CheckIn đang mở (KB-05).
+-- Input:     Bảng ảo inserted (các lượt vừa thêm/cập nhật)
+-- Output:    Không có; ném lỗi 50020 và rollback nếu vi phạm
+-- Ghi chú:   AFTER INSERT, UPDATE; phải dùng trigger vì CheckIn partition theo
+--            ThoiGianVao nên không thể tạo unique filtered index chỉ trên MaHV.
+-- ============================================
+CREATE OR ALTER TRIGGER dbo.trg_CheckIn_MotLuotMo ON dbo.CheckIn AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM inserted WHERE ThoiGianRa IS NULL) RETURN;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted AS i
+        JOIN dbo.CheckIn AS c
+          ON c.MaHV = i.MaHV
+         AND c.MaCheckIn <> i.MaCheckIn
+        WHERE i.ThoiGianRa IS NULL
+          AND c.ThoiGianRa IS NULL
+    )
+        THROW 50020, N'KB-05: Mỗi hội viên chỉ được có tối đa một lượt CheckIn đang mở.', 1;
+END;
+GO
+
+-- ============================================
+-- Đối tượng: dbo.trg_LichHenPT_ChongTrungLich
+-- Mục đích: Chặn lịch PT đang đặt bị giao nhau về thời gian cho cùng HLV.
 -- ============================================
 CREATE OR ALTER TRIGGER dbo.trg_LichHenPT_ChongTrungLich
 ON dbo.LichHenPT

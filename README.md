@@ -122,7 +122,7 @@ scripts/
   deploy_optimized.sql             # deploy optimized (partition/index) + seed đầy đủ
   01_schema/
     01_tables.sql                  # schema Chương 2 (PK/FK/CHECK/DEFAULT)
-    03_partition_checkin.sql       # partition optimization (CheckIn/LichHenPT)
+    03_partition_checkin.sql       # partition theo tháng cho CheckIn (không partition LichHenPT)
     02_indexes.sql                 # index optimization
   02_programmability/
     00_functions.sql
@@ -143,4 +143,4 @@ scripts/
 
 - `deploy_baseline.sql` và `deploy_optimized.sql` đều tự nạp lại dữ liệu (bao gồm bulk `CheckIn`), nên chạy khá lâu.
 - Nếu chỉ muốn demo nhanh sau khi đã deploy optimized: không cần chạy lại script, chỉ cần `docker compose up -d` và `cd app && npm start`.
-- `BOOKING_TABLE` trong `app/.env` nên đặt là `LichHenPT` (schema chuẩn). `LichHenPT_V5Bench` là tên bảng mock benchmark cũ (không dùng trong luồng chuẩn hiện tại).
+- `BOOKING_TABLE` trong `app/.env` đặt là `LichHenPT` (giá trị mặc định và duy nhất được whitelist). Bảng mock cũ `LichHenPT_V5Bench` đã được bỏ khỏi schema/deploy; app dùng trực tiếp bảng thật `dbo.LichHenPT`.

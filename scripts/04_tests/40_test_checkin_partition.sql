@@ -121,26 +121,30 @@ SET STATISTICS TIME OFF;
 GO
 
 /* ---------------------------------------------------------------------
-   [T2-C] Benchmark KT-05: Kiem tra trung lich HLV tren 84.000 dong (3+3 lan)
+   [T2-C] Benchmark KT-05: Kiem tra trung lich HLV tren bang that (3+3 lan)
    --------------------------------------------------------------------- */
 PRINT N'== [T2-C] Benchmark KT-05 (Baseline vs Optim - 3+3 lan) ==';
-IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV' AND object_id = OBJECT_ID(N'dbo.LichHenPT_V5Bench'))
-    DROP INDEX IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV ON dbo.LichHenPT_V5Bench;
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_LichHenPT_HLV_Gio' AND object_id = OBJECT_ID(N'dbo.LichHenPT'))
+    DROP INDEX IX_LichHenPT_HLV_Gio ON dbo.LichHenPT;
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_LichHenPT_MaHLV_ThoiGian' AND object_id = OBJECT_ID(N'dbo.LichHenPT'))
+    DROP INDEX IX_LichHenPT_MaHLV_ThoiGian ON dbo.LichHenPT;
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'UQ_LichHenPT_HLV_KhungGio' AND object_id = OBJECT_ID(N'dbo.LichHenPT'))
+    DROP INDEX UQ_LichHenPT_HLV_KhungGio ON dbo.LichHenPT;
 GO
 
 SET STATISTICS IO ON;
 SET STATISTICS TIME ON;
 
 PRINT N'--- KT-05 Baseline-1 ---';
-SELECT COUNT(*) AS Trung FROM dbo.LichHenPT_V5Bench
+SELECT COUNT(*) AS Trung FROM dbo.LichHenPT
 WHERE MaHLV = 1 AND TrangThai = N'Đã đặt'
   AND ThoiGianBatDau >= '2026-06-15T18:00:00.000' AND ThoiGianBatDau < '2026-06-15T19:00:00.000';
 PRINT N'--- KT-05 Baseline-2 ---';
-SELECT COUNT(*) AS Trung FROM dbo.LichHenPT_V5Bench
+SELECT COUNT(*) AS Trung FROM dbo.LichHenPT
 WHERE MaHLV = 1 AND TrangThai = N'Đã đặt'
   AND ThoiGianBatDau >= '2026-06-15T18:00:00.000' AND ThoiGianBatDau < '2026-06-15T19:00:00.000';
 PRINT N'--- KT-05 Baseline-3 ---';
-SELECT COUNT(*) AS Trung FROM dbo.LichHenPT_V5Bench
+SELECT COUNT(*) AS Trung FROM dbo.LichHenPT
 WHERE MaHLV = 1 AND TrangThai = N'Đã đặt'
   AND ThoiGianBatDau >= '2026-06-15T18:00:00.000' AND ThoiGianBatDau < '2026-06-15T19:00:00.000';
 
@@ -148,24 +152,27 @@ SET STATISTICS IO OFF;
 SET STATISTICS TIME OFF;
 GO
 
-CREATE NONCLUSTERED INDEX IX_LichHenPT_V5Bench_ThoiGianBatDau_MaHLV
-    ON dbo.LichHenPT_V5Bench (MaHLV, ThoiGianBatDau)
-    INCLUDE (TrangThai);
+CREATE UNIQUE NONCLUSTERED INDEX UQ_LichHenPT_HLV_KhungGio
+    ON dbo.LichHenPT (MaHLV, ThoiGianBatDau)
+    WHERE TrangThai = N'Đã đặt' AND MaHLV IS NOT NULL;
+CREATE NONCLUSTERED INDEX IX_LichHenPT_HLV_Gio
+    ON dbo.LichHenPT (MaHLV, ThoiGianBatDau)
+    INCLUDE (MaHV, MaCN, TrangThai, ThoiGianKetThuc);
 GO
 
 SET STATISTICS IO ON;
 SET STATISTICS TIME ON;
 
 PRINT N'--- KT-05 Optim-1 ---';
-SELECT COUNT(*) AS Trung FROM dbo.LichHenPT_V5Bench
+SELECT COUNT(*) AS Trung FROM dbo.LichHenPT
 WHERE MaHLV = 1 AND TrangThai = N'Đã đặt'
   AND ThoiGianBatDau >= '2026-06-15T18:00:00.000' AND ThoiGianBatDau < '2026-06-15T19:00:00.000';
 PRINT N'--- KT-05 Optim-2 ---';
-SELECT COUNT(*) AS Trung FROM dbo.LichHenPT_V5Bench
+SELECT COUNT(*) AS Trung FROM dbo.LichHenPT
 WHERE MaHLV = 1 AND TrangThai = N'Đã đặt'
   AND ThoiGianBatDau >= '2026-06-15T18:00:00.000' AND ThoiGianBatDau < '2026-06-15T19:00:00.000';
 PRINT N'--- KT-05 Optim-3 ---';
-SELECT COUNT(*) AS Trung FROM dbo.LichHenPT_V5Bench
+SELECT COUNT(*) AS Trung FROM dbo.LichHenPT
 WHERE MaHLV = 1 AND TrangThai = N'Đã đặt'
   AND ThoiGianBatDau >= '2026-06-15T18:00:00.000' AND ThoiGianBatDau < '2026-06-15T19:00:00.000';
 

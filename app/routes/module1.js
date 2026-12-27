@@ -202,12 +202,11 @@ module.exports = function module1Routes({ getBookingTable }) {
         .request()
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam).query(`
-        SELECT hh.MaNV, nv.HoTen, hh.MaCN, cn.TenCN, hh.Thang, hh.Nam, hh.SoBuoi,
-               m.SoTien AS SoTienMotBuoi,
+        SELECT hh.MaNV AS MaHLV, nv.HoTen, hh.MaCN, cn.TenCN, hh.Thang, hh.Nam,
+               hh.SoBuoi, ky.NgayApDung, m.SoTien AS MucHoaHongApDung,
                CAST(hh.SoBuoi AS DECIMAL(18,0)) * m.SoTien AS TongHoaHong
         FROM dbo.HoaHongPT hh
-        JOIN dbo.HLV hlv ON hlv.MaNV = hh.MaNV
-        JOIN dbo.NhanVien nv ON nv.MaNV = hlv.MaNV
+        JOIN dbo.NhanVien nv ON nv.MaNV = hh.MaNV
         JOIN dbo.ChiNhanh cn ON cn.MaCN = hh.MaCN
         JOIN dbo.KyHoaHong ky ON ky.Thang = hh.Thang AND ky.Nam = hh.Nam
         JOIN dbo.MucHoaHongPT m ON m.NgayApDung = ky.NgayApDung
@@ -415,21 +414,9 @@ module.exports = function module1Routes({ getBookingTable }) {
           },
         },
         measured: {
-          note: "Số liệu tham khảo từ log KT-06 ngày 26/12/2026; không phải số đo của request hiện tại.",
-          baseline: {
-            logicalReads: [556, 556, 556],
-            cpuMs: [6, 7, 6],
-            elapsedMs: [7, 6, 6],
-            physicalReads: [0, 0, 0],
-            rows: [60, 60, 60],
-          },
-          optimized: {
-            logicalReads: [17, 17, 17],
-            cpuMs: [2, 2, 2],
-            elapsedMs: [2, 1, 1],
-            physicalReads: [0, 0, 0],
-            rows: [61, 61, 61],
-          },
+          note: "Chưa có số liệu đo STATISTICS IO/TIME mới cho dbo.LichHenPT; xem docs/log_kt06.md sau khi chạy lại scripts/04_tests/30_test_facility.sql.",
+          baseline: null,
+          optimized: null,
         },
       });
     } catch (err) {

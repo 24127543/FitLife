@@ -11,6 +11,19 @@ function asDateTimeStr(value, name) {
   return s.length === 16 ? `${s}:00` : s;
 }
 
+function asSqlDateTime2(value, name) {
+  const s = asDateTimeStr(value, name);
+  if (!s) return null;
+
+  const hasTimezone = /(?:Z|[+-]\d{2}:?\d{2})$/i.test(s);
+  const sqlValue = hasTimezone ? s : `${s.includes('T') ? s : `${s}T00:00:00`}Z`;
+  const date = new Date(sqlValue);
+  if (Number.isNaN(date.getTime())) {
+    throw new Error(`${name} không phải định dạng ngày giờ hợp lệ.`);
+  }
+  return date;
+}
+
 /**
  * M3 (Tony - Check-in & Lịch PT, theo Báo cáo GĐ2)
  * DM-05 (KB-05, KT-01 phần check-in): POST /api/m3/check-in-out -> sp_GhiNhanCheckInOut
@@ -73,7 +86,7 @@ module.exports = function module3Routes() {
     try {
       const maHV = asInt(req.body.maHV, 'maHV');
       const maCN = asInt(req.body.maCN, 'maCN');
-      const thoiGian = asDateTimeStr(req.body.thoiGian, 'thoiGian');
+      const thoiGian = asSqlDateTime2(req.body.thoiGian, 'thoiGian');
       const maThietBi = (req.body.maThietBi && String(req.body.maThietBi).trim()) || null;
       const loaiThaoTac = (req.body.loaiThaoTac && String(req.body.loaiThaoTac).trim().toUpperCase()) || 'AUTO';
 
@@ -81,7 +94,7 @@ module.exports = function module3Routes() {
       const r = await pool.request()
         .input('MaHV', sql.Int, maHV)
         .input('MaCN', sql.Int, maCN)
-        .input('ThoiGian', sql.DateTime2(3), thoiGian ? new Date(thoiGian) : null)
+        .input('ThoiGian', sql.DateTime2(3), thoiGian)
         .input('MaThietBi', sql.VarChar(10), maThietBi)
         .input('LoaiThaoTac', sql.NVarChar(10), loaiThaoTac)
         .output('MaCheckIn', sql.BigInt)
@@ -148,7 +161,7 @@ module.exports = function module3Routes() {
       const maGoiDM = asInt(req.body.maGoiDM, 'maGoiDM');
       const maHLV = asInt(req.body.maHLV, 'maHLV');
       const maCN = asInt(req.body.maCN, 'maCN');
-      const thoiGianBatDau = asDateTimeStr(req.body.thoiGianBatDau, 'thoiGianBatDau');
+      const thoiGianBatDau = asSqlDateTime2(req.body.thoiGianBatDau, 'thoiGianBatDau');
       if (!thoiGianBatDau) throw new Error('thoiGianBatDau là bắt buộc.');
       const thoiLuongPhut = req.body.thoiLuongPhut ? asInt(req.body.thoiLuongPhut, 'thoiLuongPhut') : 60;
 
@@ -157,7 +170,7 @@ module.exports = function module3Routes() {
         .input('MaGoiDM', sql.Int, maGoiDM)
         .input('MaHLV', sql.Int, maHLV)
         .input('MaCN', sql.Int, maCN)
-        .input('ThoiGianBatDau', sql.DateTime2(3), new Date(thoiGianBatDau))
+        .input('ThoiGianBatDau', sql.DateTime2(3), thoiGianBatDau)
         .input('ThoiLuongPhut', sql.SmallInt, thoiLuongPhut)
         .output('MaLichHen', sql.BigInt)
         .execute('dbo.sp_DatLichPT');
@@ -181,7 +194,7 @@ module.exports = function module3Routes() {
       if (!['HUY', 'DOI'].includes(hanhDong)) {
         throw new Error('hanhDong phải là HUY hoặc DOI.');
       }
-      const thoiGianBatDauMoi = asDateTimeStr(req.body.thoiGianBatDauMoi, 'thoiGianBatDauMoi');
+      const thoiGianBatDauMoi = asSqlDateTime2(req.body.thoiGianBatDauMoi, 'thoiGianBatDauMoi');
       const maHLVMoi = req.body.maHLVMoi ? asInt(req.body.maHLVMoi, 'maHLVMoi') : null;
       const maCNMoi = req.body.maCNMoi ? asInt(req.body.maCNMoi, 'maCNMoi') : null;
       const thoiLuongPhut = req.body.thoiLuongPhut ? asInt(req.body.thoiLuongPhut, 'thoiLuongPhut') : 60;
@@ -190,7 +203,7 @@ module.exports = function module3Routes() {
       const r = await pool.request()
         .input('MaLichHen', sql.BigInt, maLichHen)
         .input('HanhDong', sql.NVarChar(10), hanhDong)
-        .input('ThoiGianBatDauMoi', sql.DateTime2(3), thoiGianBatDauMoi ? new Date(thoiGianBatDauMoi) : null)
+        .input('ThoiGianBatDauMoi', sql.DateTime2(3), thoiGianBatDauMoi)
         .input('MaHLVMoi', sql.Int, maHLVMoi)
         .input('MaCNMoi', sql.Int, maCNMoi)
         .input('ThoiLuongPhut', sql.SmallInt, thoiLuongPhut)

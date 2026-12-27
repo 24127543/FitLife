@@ -143,7 +143,7 @@ CREATE TABLE dbo.ChiNhanh
     CONSTRAINT PK_ChiNhanh PRIMARY KEY CLUSTERED (MaCN),
     CONSTRAINT CK_ChiNhanh_GioMoDong CHECK (GioMo < GioDong),
     CONSTRAINT CK_ChiNhanh_SucChua CHECK (SucChua > 0),
-    CONSTRAINT CK_ChiNhanh_TrangThai CHECK (TrangThai IN (N'Đang hoạt động', N'Tạm đóng'))
+    CONSTRAINT CK_ChiNhanh_TrangThai CHECK (TrangThai IN (N'Đang hoạt động', N'Ngừng hoạt động'))
 );
 GO
 
@@ -325,11 +325,13 @@ GO
 IF OBJECT_ID(N'dbo.KyHoaHong', N'U') IS NULL
 CREATE TABLE dbo.KyHoaHong
 (
-    Thang       TINYINT       NOT NULL,
-    Nam         SMALLINT      NOT NULL,
-    TrangThai   NVARCHAR(20)  NOT NULL CONSTRAINT DF_KyHoaHong_TrangThai DEFAULT (N'Chưa chốt'),
-    NgayTinh    DATETIME2(0)  NULL,
+    Thang      TINYINT       NOT NULL,
+    Nam        SMALLINT      NOT NULL,
+    NgayApDung DATE          NOT NULL,
+    TrangThai  NVARCHAR(20)  NOT NULL CONSTRAINT DF_KyHoaHong_TrangThai DEFAULT (N'Chưa chốt'),
     CONSTRAINT PK_KyHoaHong PRIMARY KEY CLUSTERED (Thang, Nam),
+    CONSTRAINT FK_KyHoaHong_NgayApDung FOREIGN KEY (NgayApDung)
+        REFERENCES dbo.MucHoaHongPT (NgayApDung) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT CK_KyHoaHong_Thang CHECK (Thang BETWEEN 1 AND 12),
     CONSTRAINT CK_KyHoaHong_TrangThai CHECK (TrangThai IN (N'Chưa chốt', N'Đã chốt'))
 );
@@ -341,21 +343,19 @@ GO
 IF OBJECT_ID(N'dbo.HoaHongPT', N'U') IS NULL
 CREATE TABLE dbo.HoaHongPT
 (
-    MaHLV            INT           NOT NULL,
-    MaCN             INT           NOT NULL,
-    Thang            TINYINT       NOT NULL,
-    Nam              SMALLINT      NOT NULL,
-    SoBuoiHoanThanh  INT           NOT NULL CONSTRAINT DF_HoaHongPT_SoBuoiHoanThanh DEFAULT (0),
-    MucHoaHongApDung DECIMAL(18,0) NOT NULL,
-    CONSTRAINT PK_HoaHongPT PRIMARY KEY CLUSTERED (MaHLV, MaCN, Thang, Nam),
-    CONSTRAINT FK_HoaHongPT_HLV FOREIGN KEY (MaHLV)
+    MaNV   INT      NOT NULL,
+    MaCN   INT      NOT NULL,
+    Thang  TINYINT  NOT NULL,
+    Nam    SMALLINT NOT NULL,
+    SoBuoi INT      NOT NULL,
+    CONSTRAINT PK_HoaHongPT PRIMARY KEY CLUSTERED (MaNV, MaCN, Thang, Nam),
+    CONSTRAINT FK_HoaHongPT_HLV FOREIGN KEY (MaNV)
         REFERENCES dbo.HLV (MaNV) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_HoaHongPT_ChiNhanh FOREIGN KEY (MaCN)
         REFERENCES dbo.ChiNhanh (MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_HoaHongPT_KyHoaHong FOREIGN KEY (Thang, Nam)
         REFERENCES dbo.KyHoaHong (Thang, Nam) ON DELETE NO ACTION ON UPDATE NO ACTION,
-    CONSTRAINT CK_HoaHongPT_SoBuoiHoanThanh CHECK (SoBuoiHoanThanh >= 0),
-    CONSTRAINT CK_HoaHongPT_MucHoaHongApDung CHECK (MucHoaHongApDung >= 0)
+    CONSTRAINT CK_HoaHongPT_SoBuoi CHECK (SoBuoi > 0)
 );
 GO
 
@@ -437,7 +437,7 @@ GO
 
 
 /* ---------------------------------------------------------------------
-   GoiDaMua  (RB-35, RB-39, RB-42, RB-45, RB-49, RB-50, RB-115)
+   GoiDaMua  (RB-35, RB-39, RB-42, RB-45, RB-49, RB-50)
              -- phi chuan hoa co chu dich (1NF)
    --------------------------------------------------------------------- */
 IF OBJECT_ID(N'dbo.GoiDaMua', N'U') IS NULL
@@ -448,7 +448,6 @@ CREATE TABLE dbo.GoiDaMua
     NgayHetHan  DATE          NOT NULL,
     TrangThai   NVARCHAR(12)  NOT NULL
         CONSTRAINT DF_GoiDaMua_TrangThai DEFAULT (N'Còn hiệu lực'),
-    SoBuoiConLai SMALLINT     NULL,                              -- D25: chi PT 1-1 = SoBuoiPT; con lai NULL
     MaHV        INT           NOT NULL,
     MaGoi       INT           NOT NULL,
     MaHD        INT           NOT NULL,
@@ -458,7 +457,6 @@ CREATE TABLE dbo.GoiDaMua
     CONSTRAINT UQ_GoiDaMua_MaHD_STT     UNIQUE (MaHD, STT),              -- RB-35
     CONSTRAINT CK_GoiDaMua_TrangThai CHECK (TrangThai IN (N'Còn hiệu lực', N'Hết hạn')), -- RB-39
     CONSTRAINT CK_GoiDaMua_Ngay CHECK (NgayHetHan > NgayBatDau),
-    CONSTRAINT CK_GoiDaMua_SoBuoiConLai CHECK (SoBuoiConLai IS NULL OR SoBuoiConLai >= 0),   -- RB-115
     CONSTRAINT FK_GoiDaMua_HoiVien FOREIGN KEY (MaHV)
         REFERENCES dbo.HoiVien (MaHV) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_GoiDaMua_GoiDichVu FOREIGN KEY (MaGoi)
@@ -510,8 +508,24 @@ CREATE TABLE dbo.LichHenPT
     CONSTRAINT FK_LichHenPT_GoiDaMua FOREIGN KEY (MaGoiDM, MaHV) REFERENCES dbo.GoiDaMua (MaGoiDM, MaHV) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_LichHenPT_HLV      FOREIGN KEY (MaHLV)       REFERENCES dbo.HLV (MaNV) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_LichHenPT_ChiNhanh FOREIGN KEY (MaCN)        REFERENCES dbo.ChiNhanh (MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION,
-    CONSTRAINT CK_LichHenPT_TrangThai CHECK (TrangThai IN (N'Đã đặt', N'Đã hoàn thành', N'Hủy'))
+    CONSTRAINT CK_LichHenPT_TrangThai CHECK (TrangThai IN (N'Đã đặt', N'Đã hoàn thành', N'Hủy')),
+    CONSTRAINT CK_LichHenPT_ThoiGian CHECK
+        (ThoiGianKetThuc IS NULL OR ThoiGianKetThuc > ThoiGianBatDau)
 );
+GO
+
+IF OBJECT_ID(N'dbo.LichHenPT', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.LichHenPT', N'ThoiGianKetThuc') IS NULL
+    ALTER TABLE dbo.LichHenPT ADD ThoiGianKetThuc DATETIME2(3) NULL;
+GO
+
+IF OBJECT_ID(N'dbo.LichHenPT', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.check_constraints
+                   WHERE name = N'CK_LichHenPT_ThoiGian'
+                     AND parent_object_id = OBJECT_ID(N'dbo.LichHenPT'))
+    ALTER TABLE dbo.LichHenPT
+        ADD CONSTRAINT CK_LichHenPT_ThoiGian
+        CHECK (ThoiGianKetThuc IS NULL OR ThoiGianKetThuc > ThoiGianBatDau);
 GO
 
 /* ---------------------------------------------------------------------
@@ -525,6 +539,7 @@ CREATE TABLE dbo.DanhGiaHLV
     DiemDanhGia TINYINT        NOT NULL,
     NhanXet     NVARCHAR(500)  NULL,
     NgayDG      DATETIME2(3)   NOT NULL CONSTRAINT DF_DanhGiaHLV_NgayDG DEFAULT (SYSDATETIME()),
+    CONSTRAINT UQ_DanhGiaHLV_MaLichHen UNIQUE (MaLichHen),
     CONSTRAINT PK_DanhGiaHLV PRIMARY KEY CLUSTERED (MaDG),
     CONSTRAINT FK_DanhGiaHLV_LichHenPT FOREIGN KEY (MaLichHen) REFERENCES dbo.LichHenPT (MaLichHen) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT CK_DanhGiaHLV_Diem CHECK (DiemDanhGia BETWEEN 1 AND 5)
@@ -544,7 +559,7 @@ CREATE TABLE dbo.CheckIn
     MaCN        INT           NOT NULL,
     ThoiGianVao DATETIME2(3)  NOT NULL CONSTRAINT DF_CheckIn_ThoiGianVao DEFAULT (SYSUTCDATETIME()),
     ThoiGianRa  DATETIME2(3)  NULL,
-    CONSTRAINT PK_CheckIn PRIMARY KEY CLUSTERED (MaCheckIn, ThoiGianVao),
+    CONSTRAINT PK_CheckIn PRIMARY KEY CLUSTERED (MaCheckIn),
     CONSTRAINT FK_CheckIn_HoiVien FOREIGN KEY (MaHV)
         REFERENCES dbo.HoiVien (MaHV) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_CheckIn_ThietBi FOREIGN KEY (MaThietBi, MaCN)
@@ -552,6 +567,7 @@ CREATE TABLE dbo.CheckIn
     CONSTRAINT CK_CheckIn_ThoiGian CHECK (ThoiGianRa IS NULL OR ThoiGianRa > ThoiGianVao)
 );
 GO
+
 
 /* ---------------------------------------------------------------------
    Bảng tổng hợp cho báo cáo (Chương 3.3.3 [V3] / KB-10)

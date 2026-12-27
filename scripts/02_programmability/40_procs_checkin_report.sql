@@ -166,8 +166,8 @@ GO
 
 /* =====================================================================
    2) dbo.sp_DatLichPT (DM-06 / KB-06 / KT-05)
-      - Chống Overbooking bằng UPDLOCK + HOLDLOCK trên GoiDaMua & LichHenPT
-        kết hợp UQ_LichHenPT_HLV_KhungGio và IX_LichHenPT_HLV_Gio / HV_Gio.
+      - Chống Overbooking bằng UPDLOCK + HOLDLOCK trên GoiDaMua & LichHenPT,
+        IX_LichHenPT_HLV_Gio và trigger trg_LichHenPT_ChongTrungLich.
       - Kiểm tra HLV thuộc đúng chi nhánh tại ngày đặt (RB-21).
    ===================================================================== */
 CREATE OR ALTER PROCEDURE dbo.sp_DatLichPT
