@@ -1,4 +1,28 @@
-﻿SET NOCOUNT ON;
+﻿/*
+===============================================================================
+File:      KT03_V3.sql
+Project:   FitLifeHub
+Purpose:   Performance verification for KT-03 only (V3) / KB-10
+Database:  FitLifeHub (SQL Server)
+
+Cach chay:
+1. Mo file trong SSMS, chon database FitLifeHub.
+2. Bat Include Actual Execution Plan (Ctrl+M).
+3. Execute toan bo file mot lan.
+4. Moi cau query benchmark (Baseline va Toi uu) chi chay mot lan.
+5. Lay Actual Execution Plan va STATISTICS IO/TIME tu Messages.
+
+Luu y:
+- MaCN = 1; tu 01/06/2026 den truoc 01/07/2026.
+- Khong warm-up, khong lap 3 lan theo yeu cau tach rieng va do mot lan.
+- Baseline doc CheckIn, trai luot tap ra cac khung gio va COUNT(DISTINCT MaHV).
+- Luot chua check-out chi duoc tinh tai khung gio vao (voi du lieu lich su).
+- Buoc lam moi TongHopLapDayGio la chuan bi du lieu, khong phai query benchmark.
+===============================================================================
+*/
+
+USE FitLifeHub;
+SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
 DECLARE @MaCN INT = 1;
@@ -8,6 +32,8 @@ DECLARE @SoNgay INT = DATEDIFF(DAY, @TuNgay, @DenNgay);
 DECLARE @DenNgayChot DATE = DATEADD(DAY, -1, @DenNgay);
 DECLARE @SucChua INT;
 
+IF DB_NAME() <> N'FitLifeHub'
+    THROW 51000, N'Hay chay script trong database FitLifeHub.', 1;
 
 IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = @MaCN)
     THROW 51001, N'Khong ton tai MaCN = 1.', 1;
@@ -45,6 +71,21 @@ CREATE TABLE #KT03_Optimized
 SET STATISTICS IO ON;
 SET STATISTICS TIME ON;
 
+-------------------------------------------------------------------------------
+-- KT-03 / BASELINE: tinh truc tiep tu CheckIn; clustered index scan.
+-- Query benchmark chay dung mot lan, ket qua luu vao #KT03_Baseline.
+-------------------------------------------------------------------------------
+PRINT N'KT-03 | BASELINE | CHAY 1 LAN';
+
+;WITH CheckInTheoGio AS
+(
+    SELECT
+        ci.MaHV,
+        DATEADD(HOUR,
+            DATEDIFF(HOUR, CONVERT(DATETIME2(3), '19000101'), ci.ThoiGianVao),
+            CONVERT(DATETIME2(3), '19000101')) AS GioVao,
+        ISNULL(ci.ThoiGianRa,
+            CASE
                 WHEN CAST(ci.ThoiGianVao AS DATE) = CAST(SYSDATETIME() AS DATE)
                     THEN CAST(SYSDATETIME() AS DATETIME2(3))
                 ELSE ci.ThoiGianVao
@@ -82,6 +123,10 @@ FROM CoMatTheoNgayGio
 GROUP BY Gio
 OPTION (RECOMPILE);
 
+-------------------------------------------------------------------------------
+-- KT-03 / TOI UU: doc TongHopLapDayGio theo (MaCN, Ngay, Gio).
+-- Query benchmark chay dung mot lan, ket qua luu vao #KT03_Optimized.
+-------------------------------------------------------------------------------
 PRINT N'KT-03 | TOI UU | CHAY 1 LAN';
 
 INSERT INTO #KT03_Optimized (Gio, SoHoiVienCoMat, TyLeLapDay)
@@ -99,6 +144,9 @@ OPTION (RECOMPILE);
 SET STATISTICS IO OFF;
 SET STATISTICS TIME OFF;
 
+-------------------------------------------------------------------------------
+-- DOI SOAT: dung ket qua da luu, khong chay lai hai query benchmark.
+-------------------------------------------------------------------------------
 PRINT N'KT-03 | KET QUA BASELINE';
 SELECT Gio, SoHoiVienCoMat, TyLeLapDay
 FROM #KT03_Baseline
