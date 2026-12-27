@@ -152,19 +152,34 @@ BEGIN
             src AS (
                 SELECT n,
                        ((n - 1) % @CntPT) + 1 AS grn,
-                       ((n - 1) % @CntHLV) + 1 AS hrn
+                       ((n - 1) % @CntHLV) + 1 AS hrn,
+                       CASE WHEN ((n / @CntHLV) % 10) < 7 THEN N'Đã hoàn thành'
+                            WHEN ((n / @CntHLV) % 10) < 9 THEN N'Đã đặt'
+                            ELSE N'Hủy' END AS TrangThai
                 FROM nums
+            ),
+            booked AS (
+                SELECT s.n,
+                       ROW_NUMBER() OVER (PARTITION BY h.MaNV ORDER BY s.n) AS Slot
+                FROM src AS s
+                JOIN hlv AS h ON h.rn = s.hrn
+                WHERE s.TrangThai = N'Đã đặt'
             )
             INSERT INTO dbo.LichHenPT (MaHV, MaGoiDM, MaHLV, MaCN, ThoiGianBatDau, TrangThai)
             SELECT p.MaHV, p.MaGoiDM, h.MaNV, h.MaCNHienTai,
-                   DATEADD(MINUTE, (s.n % 8) * 60,
-                       DATEADD(DAY, (s.n - 1) % 365, CAST('2026-01-01T08:00:00' AS DATETIME2(3)))) AS ThoiGianBatDau,
-                   CASE WHEN ((s.n / @CntHLV) % 10) < 7 THEN N'Đã hoàn thành'
-                        WHEN ((s.n / @CntHLV) % 10) < 9 THEN N'Đã đặt'
-                        ELSE N'Hủy' END
+                   CASE WHEN s.TrangThai = N'Đã đặt'
+                        THEN DATEADD(HOUR, 18,
+                             DATEADD(DAY, (b.Slot - 1) % 365,
+                                 CAST('2026-01-01T00:00:00' AS DATETIME2(3))))
+                        ELSE DATEADD(MINUTE, (s.n % 8) * 60,
+                             DATEADD(DAY, (s.n - 1) % 365,
+                                 CAST('2026-01-01T08:00:00' AS DATETIME2(3))))
+                   END AS ThoiGianBatDau,
+                   s.TrangThai
             FROM src s
             JOIN #PTGoi p ON p.rn = s.grn
-            JOIN hlv h ON h.rn = s.hrn;
+            JOIN hlv h ON h.rn = s.hrn
+            LEFT JOIN booked b ON b.n = s.n;
         END
         ELSE
         BEGIN
@@ -182,17 +197,37 @@ BEGIN
                        ls.MaCN AS MaCNHienTai
                 FROM dbo.HLV h
                 JOIN dbo.LichSuCongTac ls ON ls.MaNV = h.MaNV AND ls.NgayKetThuc IS NULL
+            ),
+            src AS (
+                SELECT n,
+                       ((n - 1) % @CntHLV) + 1 AS hrn,
+                       CASE WHEN ((n / @CntHLV) % 10) < 7 THEN N'Đã hoàn thành'
+                            WHEN ((n / @CntHLV) % 10) < 9 THEN N'Đã đặt'
+                            ELSE N'Hủy' END AS TrangThai
+                FROM nums
+            ),
+            booked AS (
+                SELECT s.n,
+                       ROW_NUMBER() OVER (PARTITION BY h.MaNV ORDER BY s.n) AS Slot
+                FROM src AS s
+                JOIN hlv AS h ON h.rn = s.hrn
+                WHERE s.TrangThai = N'Đã đặt'
             )
             INSERT INTO dbo.LichHenPT (MaHV, MaGoiDM, MaHLV, MaCN, ThoiGianBatDau, TrangThai)
             SELECT g.MaHV, g.MaGoiDM, h.MaNV, h.MaCNHienTai,
-                   DATEADD(MINUTE, (s.n % 8) * 60,
-                       DATEADD(DAY, (s.n - 1) % 365, CAST('2026-01-01T08:00:00' AS DATETIME2(3)))),
-                   CASE WHEN ((s.n / @CntHLV) % 10) < 7 THEN N'Đã hoàn thành'
-                        WHEN ((s.n / @CntHLV) % 10) < 9 THEN N'Đã đặt'
-                        ELSE N'Hủy' END
-            FROM nums s
+                   CASE WHEN s.TrangThai = N'Đã đặt'
+                        THEN DATEADD(HOUR, 18,
+                             DATEADD(DAY, (b.Slot - 1) % 365,
+                                 CAST('2026-01-01T00:00:00' AS DATETIME2(3))))
+                        ELSE DATEADD(MINUTE, (s.n % 8) * 60,
+                             DATEADD(DAY, (s.n - 1) % 365,
+                                 CAST('2026-01-01T08:00:00' AS DATETIME2(3))))
+                   END,
+                   s.TrangThai
+            FROM src s
             JOIN g ON g.rn = ((s.n - 1) % (SELECT COUNT(*) FROM g)) + 1
-            JOIN hlv h ON h.rn = ((s.n - 1) % @CntHLV) + 1;
+            JOIN hlv h ON h.rn = s.hrn
+            LEFT JOIN booked b ON b.n = s.n;
         END
 
         DROP TABLE IF EXISTS #PTGoi;

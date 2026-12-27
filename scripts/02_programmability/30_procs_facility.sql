@@ -426,12 +426,14 @@ BEGIN
               AND lh.ThoiGianBatDau <  @CuoiKy
             GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
         )
-        INSERT INTO dbo.HoaHongPT (MaNV, MaCN, Thang, Nam, SoBuoi)
+        INSERT INTO dbo.HoaHongPT
+            (MaHLV, MaCN, Thang, Nam, SoBuoiHoanThanh, MucHoaHongApDung)
         SELECT t.MaHLV,
                c.MaCN,
                @Thang,
                @Nam,
-               SUM(t.SoBuoiNgay)
+               SUM(t.SoBuoiNgay),
+               @SoTien
         FROM TheoNgay AS t
         JOIN dbo.LichSuCongTac AS c
           ON c.MaNV = t.MaHLV
@@ -441,7 +443,7 @@ BEGIN
 
         DECLARE @SoDong INT = @@ROWCOUNT;
         PRINT N'Da tinh ky ' + CAST(@Thang AS NVARCHAR(2)) + N'/' + CAST(@Nam AS NVARCHAR(4))
-              + N': ' + CAST(@SoDong AS NVARCHAR(10)) + N' dong HoaHongPT, SoTien/buoi = '
+              + N': ' + CAST(@SoDong AS NVARCHAR(10)) + N' dong HoaHongPT, MucHoaHongApDung/buoi = '
               + CAST(@SoTien AS NVARCHAR(20)) + N' (TongHoaHong tinh khi truy van).';
     COMMIT TRANSACTION;
     RETURN 0;

@@ -99,6 +99,24 @@ IF OBJECT_ID(N'dbo.CheckIn', N'U') IS NOT NULL
     CREATE INDEX IX_CheckIn_MaHV ON dbo.CheckIn (MaHV);
 GO
 
+IF OBJECT_ID(N'dbo.CheckIn', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes
+                   WHERE name = N'IX_CheckIn_MaHV_ThoiGianVao' AND object_id = OBJECT_ID(N'dbo.CheckIn'))
+    CREATE INDEX IX_CheckIn_MaHV_ThoiGianVao
+        ON dbo.CheckIn (MaHV, ThoiGianVao DESC)
+        INCLUDE (MaCN, MaThietBi, ThoiGianRa)
+        ON ps_CheckIn_ThoiGianVao (ThoiGianVao);
+GO
+
+IF OBJECT_ID(N'dbo.CheckIn', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes
+                   WHERE name = N'IX_CheckIn_MaCN_ThoiGianVao' AND object_id = OBJECT_ID(N'dbo.CheckIn'))
+    CREATE INDEX IX_CheckIn_MaCN_ThoiGianVao
+        ON dbo.CheckIn (MaCN, ThoiGianVao)
+        INCLUDE (MaHV, ThoiGianRa)
+        ON ps_CheckIn_ThoiGianVao (ThoiGianVao);
+GO
+
 -- Bước 8 (Chương 2.3): Filtered index tìm nhanh lượt đang mở của hội viên.
 -- CheckIn được partition theo ThoiGianVao; SQL Server không cho tạo UNIQUE index
 -- chỉ trên (MaHV) trừ khi cột partition nằm trong key, nên ràng buộc tối đa 1
@@ -108,8 +126,26 @@ IF OBJECT_ID(N'dbo.CheckIn', N'U') IS NOT NULL
                    WHERE name = N'IX_Filtered_CheckIn_MaHV_DangMo' AND object_id = OBJECT_ID(N'dbo.CheckIn'))
     CREATE INDEX IX_Filtered_CheckIn_MaHV_DangMo
         ON dbo.CheckIn (MaHV)
-        INCLUDE (MaCN, ThoiGianVao)
+        INCLUDE (MaCN, MaThietBi, ThoiGianVao)
         WHERE ThoiGianRa IS NULL;
+GO
+
+IF OBJECT_ID(N'dbo.LichHenPT', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes
+                   WHERE name = N'UQ_LichHenPT_HLV_KhungGio'
+                     AND object_id = OBJECT_ID(N'dbo.LichHenPT'))
+    CREATE UNIQUE INDEX UQ_LichHenPT_HLV_KhungGio
+        ON dbo.LichHenPT (MaHLV, ThoiGianBatDau)
+        WHERE TrangThai = N'Đã đặt' AND MaHLV IS NOT NULL;
+GO
+
+IF OBJECT_ID(N'dbo.LichHenPT', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.indexes
+                   WHERE name = N'IX_LichHenPT_HLV_Gio'
+                     AND object_id = OBJECT_ID(N'dbo.LichHenPT'))
+    CREATE INDEX IX_LichHenPT_HLV_Gio
+        ON dbo.LichHenPT (MaHLV, ThoiGianBatDau)
+        INCLUDE (MaHV, MaCN, TrangThai, ThoiGianKetThuc);
 GO
 
 

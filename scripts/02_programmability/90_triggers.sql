@@ -1,10 +1,10 @@
 -- OWNER: Integrator (or split per module)
 /*********************************************************************************
  * File:      90_triggers.sql
- * Loại:      Trigger (6 đối tượng: 5 trigger bảo vệ M2/M4 trg_HoiVien_CamXoa,
+ * Loại:      Trigger (7 đối tượng: 5 trigger bảo vệ M2/M4 trg_HoiVien_CamXoa,
  *            trg_GoiDaMua_BaoVe, trg_LichSuHang_BaoVe, trg_LichSuDiem_BaoVe,
- *            trg_GoiDichVu_KhoaThongSo + trg_CheckIn_MotLuotMo cho CheckIn partition;
- *            nguồn: docs/FitLife_SQL_M2.md mục 5 + KB-05)
+ *            trg_GoiDichVu_KhoaThongSo, trg_CheckIn_MotLuotMo và
+ *            trg_LichHenPT_ChongTrungLich cho M3)
  * Schema:    dbo
  * Tác dụng:  Chốt chặn cuối: cấm xóa/sửa dữ liệu lịch sử, bảo vệ gói đã mua và thông số gói đã bán.
  * Input:     Bảng ảo inserted / deleted của từng bảng
@@ -188,5 +188,35 @@ BEGIN
           AND c.ThoiGianRa IS NULL
     )
         THROW 50020, N'KB-05: Mỗi hội viên chỉ được có tối đa một lượt CheckIn đang mở.', 1;
+END;
+GO
+
+-- ============================================
+-- Đối tượng: dbo.trg_LichHenPT_ChongTrungLich
+-- Mục đích: Chặn lịch PT đang đặt bị giao nhau về thời gian cho cùng HLV.
+-- ============================================
+CREATE OR ALTER TRIGGER dbo.trg_LichHenPT_ChongTrungLich
+ON dbo.LichHenPT
+AFTER INSERT, UPDATE
+AS
+BEGIN
+    SET NOCOUNT ON;
+
+    IF NOT EXISTS (SELECT 1 FROM inserted WHERE TrangThai = N'Đã đặt' AND MaHLV IS NOT NULL)
+        RETURN;
+
+    IF EXISTS (
+        SELECT 1
+        FROM inserted AS i
+        JOIN dbo.LichHenPT AS cur
+          ON cur.MaHLV = i.MaHLV
+         AND cur.MaLichHen <> i.MaLichHen
+         AND cur.TrangThai = N'Đã đặt'
+        WHERE i.TrangThai = N'Đã đặt'
+          AND i.MaHLV IS NOT NULL
+          AND i.ThoiGianBatDau < ISNULL(cur.ThoiGianKetThuc, DATEADD(MINUTE, 60, cur.ThoiGianBatDau))
+          AND ISNULL(i.ThoiGianKetThuc, DATEADD(MINUTE, 60, i.ThoiGianBatDau)) > cur.ThoiGianBatDau
+    )
+        THROW 50318, N'KT-05: HLV đã có lịch đặt trùng khung giờ (trigger bảo vệ).', 1;
 END;
 GO

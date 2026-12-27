@@ -501,14 +501,31 @@ CREATE TABLE dbo.LichHenPT
     MaHLV          INT           NOT NULL,
     MaCN           INT           NOT NULL,
     ThoiGianBatDau DATETIME2(3)  NOT NULL,
+    ThoiGianKetThuc DATETIME2(3) NULL,
     TrangThai      NVARCHAR(20)  NOT NULL CONSTRAINT DF_LichHenPT_TrangThai DEFAULT (N'Đã đặt'),
     CONSTRAINT PK_LichHenPT PRIMARY KEY CLUSTERED (MaLichHen),
     CONSTRAINT FK_LichHenPT_HoiVien  FOREIGN KEY (MaHV)        REFERENCES dbo.HoiVien (MaHV) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_LichHenPT_GoiDaMua FOREIGN KEY (MaGoiDM, MaHV) REFERENCES dbo.GoiDaMua (MaGoiDM, MaHV) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_LichHenPT_HLV      FOREIGN KEY (MaHLV)       REFERENCES dbo.HLV (MaNV) ON DELETE NO ACTION ON UPDATE NO ACTION,
     CONSTRAINT FK_LichHenPT_ChiNhanh FOREIGN KEY (MaCN)        REFERENCES dbo.ChiNhanh (MaCN) ON DELETE NO ACTION ON UPDATE NO ACTION,
-    CONSTRAINT CK_LichHenPT_TrangThai CHECK (TrangThai IN (N'Đã đặt', N'Đã hoàn thành', N'Hủy'))
+    CONSTRAINT CK_LichHenPT_TrangThai CHECK (TrangThai IN (N'Đã đặt', N'Đã hoàn thành', N'Hủy')),
+    CONSTRAINT CK_LichHenPT_ThoiGian CHECK
+        (ThoiGianKetThuc IS NULL OR ThoiGianKetThuc > ThoiGianBatDau)
 );
+GO
+
+IF OBJECT_ID(N'dbo.LichHenPT', N'U') IS NOT NULL
+   AND COL_LENGTH(N'dbo.LichHenPT', N'ThoiGianKetThuc') IS NULL
+    ALTER TABLE dbo.LichHenPT ADD ThoiGianKetThuc DATETIME2(3) NULL;
+GO
+
+IF OBJECT_ID(N'dbo.LichHenPT', N'U') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.check_constraints
+                   WHERE name = N'CK_LichHenPT_ThoiGian'
+                     AND parent_object_id = OBJECT_ID(N'dbo.LichHenPT'))
+    ALTER TABLE dbo.LichHenPT
+        ADD CONSTRAINT CK_LichHenPT_ThoiGian
+        CHECK (ThoiGianKetThuc IS NULL OR ThoiGianKetThuc > ThoiGianBatDau);
 GO
 
 /* ---------------------------------------------------------------------
