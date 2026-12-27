@@ -11,9 +11,8 @@
      - TRG_KyHoaHong_ChanMoKhoa        (RB-29)
 
    LU Y: sp_TinhHoaHongPT doc bang that dbo.LichHenPT (Chuong 2.3, cung bo
-         du lieu seed 05_seed_roles_hr_pt.sql). Khong con bang mo phong
-         LichHenPT_V5Bench. HoaHongPT luu SoBuoiHoanThanh + MucHoaHongApDung;
-         TongHoaHong KHONG luu, tinh SoBuoiHoanThanh * MucHoaHongApDung khi truy van (RB-26).
+         du lieu seed 05_seed_roles_hr_pt.sql). HoaHongPT luu MaNV va SoBuoi;
+         muc hoa hong duoc tham chieu qua KyHoaHong.NgayApDung (RB-25/26).
    ===================================================================== */
 USE FitLifeHub;
 GO
@@ -362,7 +361,7 @@ GO
    6) sp_TinhHoaHongPT (KB-09)
       - Chi lay buoi PT N'Đã hoàn thành' trong ky [@DauKy, @CuoiKy).
       - Gom theo (MaHLV, NgayDay) va JOIN LichSuCongTac tai ngay buoi day (RB-21).
-      - Lay SoTien tu MucHoaHongPT co NgayApDung <= @DauKy gan nhat (RB-25).
+      - Lay SoTien theo MucHoaHongPT.NgayApDung da gan cho KyHoaHong (RB-25).
       - Ky Chưa chốt: xoa-ghi lai toan bo, KHONG cong don (RB-28).
       - Khong luu TongHoaHong: tinh SoBuoi * SoTien khi truy van (RB-26).
    --------------------------------------------------------------------- */
@@ -380,8 +379,10 @@ BEGIN
         RETURN;
     END;
 
-    DECLARE @TrangThai NVARCHAR(20);
-    SELECT @TrangThai = k.TrangThai
+    DECLARE @TrangThai NVARCHAR(20),
+            @NgayApDung DATE;
+    SELECT @TrangThai = k.TrangThai,
+           @NgayApDung = k.NgayApDung
     FROM dbo.KyHoaHong AS k
     WHERE k.Thang = @Thang AND k.Nam = @Nam;
 
@@ -400,10 +401,10 @@ BEGIN
     DECLARE @CuoiKy DATE = DATEADD(MONTH, 1, @DauKy);
 
     DECLARE @SoTien DECIMAL(18,0);
-    SELECT TOP (1) @SoTien = m.SoTien
+    SELECT @SoTien = m.SoTien
     FROM dbo.MucHoaHongPT AS m
-    WHERE m.NgayApDung <= @DauKy
-    ORDER BY m.NgayApDung DESC;
+    WHERE m.NgayApDung = @NgayApDung
+      AND m.NgayApDung <= @DauKy;
 
     IF @SoTien IS NULL
     BEGIN
@@ -425,13 +426,12 @@ BEGIN
               AND lh.ThoiGianBatDau <  @CuoiKy
             GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
         )
-        INSERT INTO dbo.HoaHongPT (MaHLV, MaCN, Thang, Nam, SoBuoiHoanThanh, MucHoaHongApDung)
+        INSERT INTO dbo.HoaHongPT (MaNV, MaCN, Thang, Nam, SoBuoi)
         SELECT t.MaHLV,
                c.MaCN,
                @Thang,
                @Nam,
-               SUM(t.SoBuoiNgay),
-               @SoTien
+               SUM(t.SoBuoiNgay)
         FROM TheoNgay AS t
         JOIN dbo.LichSuCongTac AS c
           ON c.MaNV = t.MaHLV

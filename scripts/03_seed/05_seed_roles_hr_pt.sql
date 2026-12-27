@@ -102,10 +102,17 @@ FROM (VALUES
 WHERE NOT EXISTS (SELECT 1 FROM dbo.MucHoaHongPT m WHERE m.NgayApDung = v.NgayApDung);
 GO
 
-/* 4) KyHoaHong: 12 ky nam 2026 (Chua chot de cho phep tinh/chot) */
-INSERT INTO dbo.KyHoaHong (Thang, Nam, TrangThai, NgayTinh)
-SELECT CAST(v.Thang AS TINYINT), CAST(2026 AS SMALLINT), N'Chưa chốt', NULL
-FROM (VALUES (1),(2),(3),(4),(5),(6),(7),(8),(9),(10),(11),(12)) AS v(Thang)
+/* 4) KyHoaHong: rate duoc chon theo muc hieu luc dau moi ky */
+INSERT INTO dbo.KyHoaHong (Thang, Nam, NgayApDung, TrangThai)
+SELECT CAST(v.Thang AS TINYINT), CAST(2026 AS SMALLINT), v.NgayApDung, N'Chưa chốt'
+FROM (VALUES
+    (1, CAST('2026-01-01' AS DATE)), (2, CAST('2026-01-01' AS DATE)),
+    (3, CAST('2026-01-01' AS DATE)), (4, CAST('2026-01-01' AS DATE)),
+    (5, CAST('2026-01-01' AS DATE)), (6, CAST('2026-01-01' AS DATE)),
+    (7, CAST('2026-01-01' AS DATE)), (8, CAST('2026-01-01' AS DATE)),
+    (9, CAST('2026-01-01' AS DATE)), (10, CAST('2026-10-01' AS DATE)),
+    (11, CAST('2026-10-01' AS DATE)), (12, CAST('2026-10-01' AS DATE))
+) AS v(Thang, NgayApDung)
 WHERE NOT EXISTS (SELECT 1 FROM dbo.KyHoaHong k WHERE k.Thang = v.Thang AND k.Nam = 2026);
 GO
 
@@ -230,9 +237,10 @@ PRINT N'== [05] KIEM TRA FK MO COI (tat ca phai = 0) ==';
 SELECT N'FK_HLV_NhanVien' AS KiemTra, COUNT(*) AS MoCoi FROM dbo.HLV h LEFT JOIN dbo.NhanVien nv ON nv.MaNV=h.MaNV WHERE nv.MaNV IS NULL
 UNION ALL SELECT N'FK_LichSuCongTac_NV', COUNT(*) FROM dbo.LichSuCongTac ls LEFT JOIN dbo.NhanVien nv ON nv.MaNV=ls.MaNV WHERE nv.MaNV IS NULL
 UNION ALL SELECT N'FK_LichSuCongTac_CN', COUNT(*) FROM dbo.LichSuCongTac ls LEFT JOIN dbo.ChiNhanh cn ON cn.MaCN=ls.MaCN WHERE cn.MaCN IS NULL
-UNION ALL SELECT N'FK_HoaHongPT_HLV', COUNT(*) FROM dbo.HoaHongPT hh LEFT JOIN dbo.HLV h ON h.MaNV=hh.MaHLV WHERE h.MaNV IS NULL
+UNION ALL SELECT N'FK_HoaHongPT_HLV', COUNT(*) FROM dbo.HoaHongPT hh LEFT JOIN dbo.HLV h ON h.MaNV=hh.MaNV WHERE h.MaNV IS NULL
 UNION ALL SELECT N'FK_HoaHongPT_CN', COUNT(*) FROM dbo.HoaHongPT hh LEFT JOIN dbo.ChiNhanh cn ON cn.MaCN=hh.MaCN WHERE cn.MaCN IS NULL
 UNION ALL SELECT N'FK_HoaHongPT_Ky', COUNT(*) FROM dbo.HoaHongPT hh LEFT JOIN dbo.KyHoaHong k ON k.Thang=hh.Thang AND k.Nam=hh.Nam WHERE k.Thang IS NULL
+UNION ALL SELECT N'FK_KyHoaHong_MucHoaHong', COUNT(*) FROM dbo.KyHoaHong k LEFT JOIN dbo.MucHoaHongPT m ON m.NgayApDung=k.NgayApDung WHERE m.NgayApDung IS NULL
 UNION ALL SELECT N'FK_LichHenPT_GoiDaMua(HV)', COUNT(*) FROM dbo.LichHenPT lh LEFT JOIN dbo.GoiDaMua g ON g.MaGoiDM=lh.MaGoiDM AND g.MaHV=lh.MaHV WHERE g.MaGoiDM IS NULL
 UNION ALL SELECT N'FK_LichHenPT_HLV', COUNT(*) FROM dbo.LichHenPT lh LEFT JOIN dbo.HLV h ON h.MaNV=lh.MaHLV WHERE h.MaNV IS NULL
 UNION ALL SELECT N'FK_DanhGiaHLV_LichHenPT', COUNT(*) FROM dbo.DanhGiaHLV dg LEFT JOIN dbo.LichHenPT lh ON lh.MaLichHen=dg.MaLichHen WHERE lh.MaLichHen IS NULL;

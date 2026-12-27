@@ -194,7 +194,7 @@ async function handleXemKy() {
     }
     const daXacNhan = ky.TrangThai === 'Đã chốt';
     const badge = daXacNhan ? '<span class="badge err">Đã xác nhận</span>' : '<span class="badge ok">Chưa xác nhận</span>';
-    el.innerHTML = `<div class="msg ok">Tháng <strong>${esc(ky.Thang)}/${esc(ky.Nam)}</strong> — Tình trạng: ${badge} — Thời điểm tính gần nhất: ${ky.NgayTinh ? esc(fmtDate(ky.NgayTinh)) : 'chưa có'}.</div>`;
+    el.innerHTML = `<div class="msg ok">Tháng <strong>${esc(ky.Thang)}/${esc(ky.Nam)}</strong> — Tình trạng: ${badge} — Ngày áp dụng mức hoa hồng: ${esc(fmtDate(ky.NgayApDung))}.</div>`;
     const statKy = document.getElementById('statKy'); if (statKy) statKy.textContent = daXacNhan ? 'Đã xác nhận' : 'Chưa xác nhận';
     const statKySub = document.getElementById('statKySub'); if (statKySub) statKySub.textContent = `Tháng ${ky.Thang}/${ky.Nam}`;
     const s = data.summary || {};
@@ -204,7 +204,7 @@ async function handleXemKy() {
       <div class="k">Tổng tiền hoa hồng</div><div><strong>${esc(Number(s.TongTien||0).toLocaleString('vi-VN'))}</strong></div>
     </div>`;
     renderTable(tableEl, data.rows, {
-      labels: { MaHLV: 'Mã huấn luyện viên', HoTen: 'Họ tên', MaCN: 'Mã chi nhánh', TenCN: 'Chi nhánh', Thang: 'Tháng', Nam: 'Năm', SoBuoiHoanThanh: 'Số buổi hoàn thành', MucHoaHongApDung: 'Mức hoa hồng áp dụng', TongHoaHong: 'Tổng tiền hoa hồng' },
+      labels: { MaHLV: 'Mã huấn luyện viên', HoTen: 'Họ tên', MaCN: 'Mã chi nhánh', TenCN: 'Chi nhánh', Thang: 'Tháng', Nam: 'Năm', SoBuoi: 'Số buổi hoàn thành', MucHoaHongApDung: 'Mức hoa hồng áp dụng', TongHoaHong: 'Tổng tiền hoa hồng' },
       rowClass: (r) => Number(r.MaHLV) === 1 ? 'hl' : '',
       empty: 'Chưa có kết quả cho tháng này. Chọn "Tính hoa hồng" để tạo kết quả.',
     });

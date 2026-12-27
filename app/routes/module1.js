@@ -195,32 +195,34 @@ module.exports = function module1Routes({ getBookingTable }) {
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam)
         .query(
-          "SELECT Thang, Nam, TrangThai, NgayTinh FROM dbo.KyHoaHong WHERE Thang=@Thang AND Nam=@Nam;",
+          "SELECT Thang, Nam, TrangThai, NgayApDung FROM dbo.KyHoaHong WHERE Thang=@Thang AND Nam=@Nam;",
         );
 
       const rows = await pool
         .request()
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam).query(`
-        SELECT hh.MaHLV, nv.HoTen, hh.MaCN, cn.TenCN, hh.Thang, hh.Nam,
-               hh.SoBuoiHoanThanh, hh.MucHoaHongApDung,
-               CAST(hh.SoBuoiHoanThanh AS DECIMAL(18,0)) * hh.MucHoaHongApDung AS TongHoaHong
+        SELECT hh.MaNV AS MaHLV, nv.HoTen, hh.MaCN, cn.TenCN, hh.Thang, hh.Nam,
+               hh.SoBuoi, ky.NgayApDung, m.SoTien AS MucHoaHongApDung,
+               CAST(hh.SoBuoi AS DECIMAL(18,0)) * m.SoTien AS TongHoaHong
         FROM dbo.HoaHongPT hh
-        JOIN dbo.HLV hlv ON hlv.MaNV = hh.MaHLV
-        JOIN dbo.NhanVien nv ON nv.MaNV = hlv.MaNV
+        JOIN dbo.NhanVien nv ON nv.MaNV = hh.MaNV
         JOIN dbo.ChiNhanh cn ON cn.MaCN = hh.MaCN
         JOIN dbo.KyHoaHong ky ON ky.Thang = hh.Thang AND ky.Nam = hh.Nam
+        JOIN dbo.MucHoaHongPT m ON m.NgayApDung = ky.NgayApDung
         WHERE hh.Thang = @Thang AND hh.Nam = @Nam
-        ORDER BY hh.MaHLV, hh.MaCN;`);
+        ORDER BY hh.MaNV, hh.MaCN;`);
 
       const summary = await pool
         .request()
         .input("Thang", sql.TinyInt, thang)
         .input("Nam", sql.SmallInt, nam).query(`
         SELECT COUNT(*) AS SoDong,
-               COALESCE(SUM(hh.SoBuoiHoanThanh), 0) AS TongSoBuoi,
-               COALESCE(SUM(CAST(hh.SoBuoiHoanThanh AS DECIMAL(18,0)) * hh.MucHoaHongApDung), 0) AS TongTien
+               COALESCE(SUM(hh.SoBuoi), 0) AS TongSoBuoi,
+               COALESCE(SUM(CAST(hh.SoBuoi AS DECIMAL(18,0)) * m.SoTien), 0) AS TongTien
         FROM dbo.HoaHongPT hh
+        JOIN dbo.KyHoaHong ky ON ky.Thang = hh.Thang AND ky.Nam = hh.Nam
+        JOIN dbo.MucHoaHongPT m ON m.NgayApDung = ky.NgayApDung
         WHERE hh.Thang = @Thang AND hh.Nam = @Nam;`);
 
       res.json({
@@ -368,7 +370,7 @@ module.exports = function module1Routes({ getBookingTable }) {
           .input("Thang", sql.TinyInt, thang)
           .input("Nam", sql.SmallInt, nam)
           .query(
-            "SELECT MaHLV, MaCN, SoBuoiHoanThanh AS SoBuoi FROM dbo.HoaHongPT WHERE Thang=@Thang AND Nam=@Nam ORDER BY MaHLV, MaCN;",
+            "SELECT MaNV AS MaHLV, MaCN, SoBuoi FROM dbo.HoaHongPT WHERE Thang=@Thang AND Nam=@Nam ORDER BY MaNV, MaCN;",
           ),
       ]);
 

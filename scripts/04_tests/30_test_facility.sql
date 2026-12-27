@@ -74,7 +74,7 @@ PRINT N'PASS DM-10: same-branch transfer reports no change.';
 
 BEGIN TRANSACTION;
     UPDATE dbo.ChiNhanh
-    SET TrangThai = N'Tạm đóng'
+    SET TrangThai = N'Ngừng hoạt động'
     WHERE MaCN = 12;
 
     BEGIN TRY
@@ -172,14 +172,17 @@ UNION ALL
 SELECT N'FK_LichSuCongTac_MaCN -> ChiNhanh', COUNT(*)
 FROM dbo.LichSuCongTac l LEFT JOIN dbo.ChiNhanh c ON c.MaCN = l.MaCN WHERE c.MaCN IS NULL
 UNION ALL
-SELECT N'FK_HoaHongPT_MaHLV -> HLV', COUNT(*)
-FROM dbo.HoaHongPT hh LEFT JOIN dbo.HLV h ON h.MaNV = hh.MaHLV WHERE h.MaNV IS NULL
+SELECT N'FK_HoaHongPT_MaNV -> HLV', COUNT(*)
+FROM dbo.HoaHongPT hh LEFT JOIN dbo.HLV h ON h.MaNV = hh.MaNV WHERE h.MaNV IS NULL
 UNION ALL
 SELECT N'FK_HoaHongPT_MaCN -> ChiNhanh', COUNT(*)
 FROM dbo.HoaHongPT hh LEFT JOIN dbo.ChiNhanh c ON c.MaCN = hh.MaCN WHERE c.MaCN IS NULL
 UNION ALL
 SELECT N'FK_HoaHongPT_Ky -> KyHoaHong', COUNT(*)
 FROM dbo.HoaHongPT hh LEFT JOIN dbo.KyHoaHong k ON k.Thang = hh.Thang AND k.Nam = hh.Nam WHERE k.Thang IS NULL
+UNION ALL
+SELECT N'FK_KyHoaHong_NgayApDung -> MucHoaHongPT', COUNT(*)
+FROM dbo.KyHoaHong k LEFT JOIN dbo.MucHoaHongPT m ON m.NgayApDung = k.NgayApDung WHERE m.NgayApDung IS NULL
 UNION ALL
 SELECT N'FK_LichHenPT_MaHV -> HoiVien', COUNT(*)
 FROM dbo.LichHenPT lh LEFT JOIN dbo.HoiVien hv ON hv.MaHV = lh.MaHV WHERE hv.MaHV IS NULL
@@ -409,22 +412,24 @@ PRINT N'== [RB-26/28] SO DONG HoaHongPT LECH VOI KET QUA SAU (phai = 0) ==';
 SELECT COUNT(*) AS SoDongLech
 FROM sau AS s
 FULL OUTER JOIN dbo.HoaHongPT AS hh
-  ON hh.MaHLV = s.MaHLV
+  ON hh.MaNV = s.MaHLV
  AND hh.MaCN = s.MaCN
  AND hh.Thang = 6
  AND hh.Nam   = 2026
-WHERE hh.SoBuoiHoanThanh IS NULL
+WHERE hh.SoBuoi IS NULL
    OR s.SoBuoi IS NULL
-   OR hh.SoBuoiHoanThanh <> s.SoBuoi;
+   OR hh.SoBuoi <> s.SoBuoi;
 GO
 
-PRINT N'== [RB-26] MAU TongHoaHong = SoBuoiHoanThanh * MucHoaHongApDung (tinh khi truy van) ==';
-SELECT TOP (5) hh.MaHLV, hh.MaCN, hh.Thang, hh.Nam, hh.SoBuoiHoanThanh,
-       hh.MucHoaHongApDung,
-       hh.SoBuoiHoanThanh * hh.MucHoaHongApDung AS TongHoaHong
+PRINT N'== [RB-26] MAU TongHoaHong = SoBuoi * MucHoaHongPT.SoTien (tinh khi truy van) ==';
+SELECT TOP (5) hh.MaNV, hh.MaCN, hh.Thang, hh.Nam, hh.SoBuoi,
+       ky.NgayApDung, m.SoTien AS MucHoaHongApDung,
+       hh.SoBuoi * m.SoTien AS TongHoaHong
 FROM dbo.HoaHongPT AS hh
+JOIN dbo.KyHoaHong AS ky ON ky.Thang = hh.Thang AND ky.Nam = hh.Nam
+JOIN dbo.MucHoaHongPT AS m ON m.NgayApDung = ky.NgayApDung
 WHERE hh.Thang = 6 AND hh.Nam = 2026
-ORDER BY hh.SoBuoiHoanThanh DESC, hh.MaHLV;
+ORDER BY hh.SoBuoi DESC, hh.MaNV;
 GO
 
 PRINT N'== HUONG DAN: bat Actual Plan (MSSQL), chay toan bo script 1 lan de luu log Messages + 2 anh plan (Baseline-1, Optim-1) cho muc 4.3 ==';

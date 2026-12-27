@@ -42,7 +42,7 @@ app.get('/api/meta', async (_req, res) => {
     const [nv, cn, ky, muc] = await Promise.all([
       pool.request().query("SELECT TOP 200 MaNV, HoTen FROM dbo.NhanVien ORDER BY MaNV;"),
       pool.request().query("SELECT MaCN, TenCN, TrangThai FROM dbo.ChiNhanh ORDER BY MaCN;"),
-      pool.request().query("SELECT Thang, Nam, TrangThai, NgayTinh FROM dbo.KyHoaHong ORDER BY Nam, Thang;"),
+      pool.request().query("SELECT Thang, Nam, TrangThai, NgayApDung FROM dbo.KyHoaHong ORDER BY Nam, Thang;"),
       pool.request().query("SELECT NgayApDung, SoTien FROM dbo.MucHoaHongPT ORDER BY NgayApDung DESC;"),
     ]);
     res.json({ ok: true, nhanVien: nv.recordset, chiNhanh: cn.recordset, kyHoaHong: ky.recordset, mucHoaHong: muc.recordset, bookingTable: BOOKING_TABLE });

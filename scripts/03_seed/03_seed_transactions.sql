@@ -247,12 +247,11 @@ BEGIN
     JOIN #GoiMap g ON g.rn = ((h.n * 13) % @CntGoi) + 1;
 
     /* ---------- 5C. GoiDaMua (1-1 voi ChiTietHoaDonGoi vua tao) ---------- */
-    INSERT INTO dbo.GoiDaMua (NgayBatDau, NgayHetHan, TrangThai, SoBuoiConLai, MaHV, MaGoi, MaHD, STT)
+    INSERT INTO dbo.GoiDaMua (NgayBatDau, NgayHetHan, TrangThai, MaHV, MaGoi, MaHD, STT)
     SELECT
         h.NgayLap AS NgayBatDau,
         DATEADD(MONTH, g.ThoiHan, h.NgayLap) AS NgayHetHan,
         CASE WHEN (h.n % 10) < 8 THEN N'Còn hiệu lực' ELSE N'Hết hạn' END AS TrangThai,
-        g.SoBuoiPT AS SoBuoiConLai,
         h.MaHV,
         g.MaGoi,
         h.MaHD,

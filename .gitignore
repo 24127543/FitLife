@@ -6,3 +6,8 @@ backups/*
 !backups/.gitkeep
 # local tooling
 skills-lock.json
+
+# Local report files
+/docs/Báo cáo GĐ 2.md
+/docs/Báo cáo GĐ 2(Template).md
+/docs/log_kt06.md

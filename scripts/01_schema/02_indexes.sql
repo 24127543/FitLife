@@ -18,6 +18,13 @@
 -- Mục đích: Cấu hình database, kiểu bảng tham số và index cho Function/Procedure/Trigger.
 -- ============================================
 
+-- Bước 0: Chọn đúng database, không phụ thuộc database context của SSMS/sqlcmd.
+IF DB_ID(N'FitLifeHub') IS NULL
+    THROW 51000, N'Chưa có database FitLifeHub. Hãy chạy 01_schema/01_tables.sql trước.', 1;
+GO
+USE FitLifeHub;
+GO
+
 -- Bước 1: Thiết lập tùy chọn ANSI cho phiên thực thi
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
@@ -25,7 +32,7 @@ GO
 
 -- Bước 2: Bật READ_COMMITTED_SNAPSHOT nếu database chưa bật (chỉ lúc cài đặt vì sẽ ngắt phiên)
 IF EXISTS (SELECT 1 FROM sys.databases WHERE database_id = DB_ID() AND is_read_committed_snapshot_on = 0)
-    ALTER DATABASE CURRENT SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
+    ALTER DATABASE FitLifeHub SET READ_COMMITTED_SNAPSHOT ON WITH ROLLBACK IMMEDIATE;
 GO
 
 -- Bước 3: Tạo kiểu bảng tvp_DongHoaDon nếu chưa tồn tại (tham số @Dong của usp_ThanhToan_HoaDon)
@@ -109,6 +116,9 @@ GO
 -- Bước 9: UNIQUE index DanhGiaHLV theo MaLichHen (mỗi lịch 1 đánh giá)
 IF OBJECT_ID(N'dbo.DanhGiaHLV', N'U') IS NOT NULL
    AND COL_LENGTH(N'dbo.DanhGiaHLV', N'MaLichHen') IS NOT NULL
+   AND NOT EXISTS (SELECT 1 FROM sys.key_constraints
+                   WHERE name = N'UQ_DanhGiaHLV_MaLichHen'
+                     AND parent_object_id = OBJECT_ID(N'dbo.DanhGiaHLV'))
    AND NOT EXISTS (SELECT 1 FROM sys.indexes
                    WHERE name = N'IX_DanhGiaHLV_MaLichHen' AND object_id = OBJECT_ID(N'dbo.DanhGiaHLV'))
     CREATE UNIQUE INDEX IX_DanhGiaHLV_MaLichHen ON dbo.DanhGiaHLV (MaLichHen);

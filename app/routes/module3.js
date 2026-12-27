@@ -43,7 +43,7 @@ module.exports = function module3Routes() {
           'IX_LichHenPT_MaHLV_ThoiGian',
           'IX_LichHenPT_HV_Gio',
           'IX_LichHenPT_ThoiGianBatDau_MaHLV',
-          'IX_DanhGiaHLV_MaLichHen'
+          'UQ_DanhGiaHLV_MaLichHen'
         ]
       },
       proposedObjects: ['sp_GhiNhanCheckInOut', 'sp_DatLichPT', 'sp_HuyDoiLichPT', 'sp_HoanThanhDanhGiaPT'],
