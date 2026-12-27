@@ -36,12 +36,12 @@ GO
    # - D03: khong co cot trang thai ban; GOI-01 liet ke tat ca goi.
    #################################################################### */
 
-INSERT INTO dbo.HangThanhVien (MaHang, TenHang, DiemToiThieu, TyLeGiamGia)
-SELECT v.MaHang, v.TenHang, v.DiemToiThieu, v.TyLeGiamGia
-FROM (VALUES ('SIL', N'Silver',   0, 0.000),
-             ('GLD', N'Gold',   200, 0.050),
-             ('PLT', N'Platinum',500, 0.100)) AS v(MaHang, TenHang, DiemToiThieu, TyLeGiamGia)
-WHERE NOT EXISTS (SELECT 1 FROM dbo.HangThanhVien h WHERE h.MaHang = v.MaHang);
+INSERT INTO dbo.HangThanhVien (TenHang, DiemToiThieu, TyLeGiamGia)
+SELECT v.TenHang, v.DiemToiThieu, v.TyLeGiamGia
+FROM (VALUES (N'Silver',     0, 0.000),
+             (N'Gold',     200, 0.050),
+             (N'Platinum', 500, 0.100)) AS v(TenHang, DiemToiThieu, TyLeGiamGia)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.HangThanhVien h WHERE h.TenHang = v.TenHang);
 GO
 
 INSERT INTO dbo.GoiDichVu (TenGoi, LoaiGoi, ThoiHan, SoBuoiPT, GiaBan)

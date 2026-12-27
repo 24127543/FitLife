@@ -12,12 +12,12 @@
      - S9:  ton kho khong du -> 50006, rollback toan bo.
      - S10: HV cu mua goi Gym -> tao GoiDaMua, fn_CoGoiHieuLuc = 1.
      - S11: khach moi mua goi -> tu dong dang ky usp_DangKy_HV + Silver + GoiDaMua.
-     - S12: HV hang GLD (giam 5%) mua SP 100.000 -> GiamGia 5.000, thanh toan 95.000,
-            ghi 1 diem (khong nang hang nen khong cham loi 245 cua usp_Loyalty_GhiDiem).
+     - S12: HV hang Gold (giam 5%) mua SP 100.000 -> GiamGia 5.000, thanh toan 95.000,
+            ghi 1 diem.
      - S13: SP khong ton tai -> 50017, rollback.
      - S14: HV cu mua SP < 100.000 -> @SoDiem = 0, COMMIT thanh cong.
-     - S10/S11/S12 [CAN XAC NHAN]: moi luong co HV >= 100.000 deu cham loi 245 cua
-       usp_Loyalty_GhiDiem (@Ung INT <- MaHang CHAR(3)) trong ma goc -> rollback.
+     - HangThanhVien.MaHang la INT IDENTITY(1,1) (khop @Ung INT va @HangMoi INT OUTPUT
+       trong usp_Loyalty_GhiDiem). Ca test tra cuu MaHang theo TenHang.
 
    Cach chay:
      - Chay sau deploy.sql (co seed HangThanhVien/GoiDichVu).
@@ -83,6 +83,8 @@ DECLARE @Err INT, @MaSP INT, @MaHD INT, @Tong DECIMAL(18,0), @GG DECIMAL(18,0), 
 DECLARE @Dong dbo.tvp_DongHoaDon;
 DECLARE @GoiGym INT = (SELECT TOP (1) MaGoi FROM dbo.GoiDichVu WHERE LoaiGoi = N'Gym');
 DECLARE @ThoiHanGym TINYINT = (SELECT ThoiHan FROM dbo.GoiDichVu WHERE MaGoi = @GoiGym);
+DECLARE @HangSIL INT = (SELECT MaHang FROM dbo.HangThanhVien WHERE TenHang = N'Silver');
+DECLARE @HangGLD INT = (SELECT MaHang FROM dbo.HangThanhVien WHERE TenHang = N'Gold');
 
 /* ---------------------------------------------------------------------
    S1) @ThanhToanThanhCong = 0 → RETURN 0, không ghi hóa đơn, không trừ kho
@@ -350,7 +352,7 @@ BEGIN TRY
     VALUES (N'HV S10', N'Nam', '1990-01-01', '000000002101', '0900002101', '2020-01-01', 0);
     DECLARE @HV_S10 INT = SCOPE_IDENTITY();
     INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-    VALUES (@HV_S10, '2020-01-01T00:00:00', 'SIL');
+    VALUES (@HV_S10, '2020-01-01T00:00:00', @HangSIL);
     DELETE @Dong;
     INSERT @Dong (STT, MaSP, MaGoi, SoLuong) VALUES (1, NULL, @GoiGym, 1);
     EXEC dbo.usp_ThanhToan_HoaDon -9001, -9001, @Dong, N'VNPay', 1, @HV_S10,
@@ -369,16 +371,7 @@ BEGIN TRY
     SET @Pass += 1; PRINT N'  PASS: S10';
 END TRY
 BEGIN CATCH
-    SET @Err = ERROR_NUMBER();
-    IF @Err = 245
-    BEGIN
-        SET @Known += 1;
-        PRINT N'  [CAN XAC NHAN] S10: loi 245 trong usp_Loyalty_GhiDiem (@Ung INT <- MaHang CHAR(3)); giao dich bi rollback.';
-    END
-    ELSE
-    BEGIN
-        SET @Fail += 1; PRINT N'  [FAIL] S10: ' + ERROR_MESSAGE();
-    END
+    SET @Fail += 1; PRINT N'  [FAIL] S10: ' + ERROR_MESSAGE();
 END CATCH;
 IF @@TRANCOUNT > 0 ROLLBACK;
 
@@ -399,29 +392,20 @@ BEGIN TRY
         RAISERROR(N'FAIL: HoaDon phai gan MaHV moi dang ky.', 16, 1);
     IF NOT EXISTS (SELECT 1 FROM dbo.HoiVien WHERE MaHV = @HV_S11 AND SDTHV = '0900002111' AND DiemTichLuy = 0)
         RAISERROR(N'FAIL: thieu ho so HV moi.', 16, 1);
-    IF NOT EXISTS (SELECT 1 FROM dbo.LichSuHang WHERE MaHV = @HV_S11 AND MaHang = N'SIL')
+    IF NOT EXISTS (SELECT 1 FROM dbo.LichSuHang WHERE MaHV = @HV_S11 AND MaHang = @HangSIL)
         RAISERROR(N'FAIL: thieu LichSuHang Silver.', 16, 1);
     IF NOT EXISTS (SELECT 1 FROM dbo.GoiDaMua WHERE MaHD = @MaHD AND MaHV = @HV_S11)
         RAISERROR(N'FAIL: thieu GoiDaMua.', 16, 1);
     SET @Pass += 1; PRINT N'  PASS: S11';
 END TRY
 BEGIN CATCH
-    SET @Err = ERROR_NUMBER();
-    IF @Err = 245
-    BEGIN
-        SET @Known += 1;
-        PRINT N'  [CAN XAC NHAN] S11: loi 245 trong usp_Loyalty_GhiDiem (@Ung INT <- MaHang CHAR(3)); giao dich bi rollback.';
-    END
-    ELSE
-    BEGIN
-        SET @Fail += 1; PRINT N'  [FAIL] S11: ' + ERROR_MESSAGE();
-    END
+    SET @Fail += 1; PRINT N'  [FAIL] S11: ' + ERROR_MESSAGE();
 END CATCH;
 IF @@TRANCOUNT > 0 ROLLBACK;
 
 /* ---------------------------------------------------------------------
-   S12) HV hang GLD (5%) mua SP 100.000 -> GiamGia 5.000, thanh toan 95.000,
-        ghi 1 diem; @Diem = 201 van o GLD nen khong cham loi 245.
+   S12) HV hang Gold (5%) mua SP 100.000 -> GiamGia 5.000, thanh toan 95.000,
+        ghi 1 diem.
    --------------------------------------------------------------------- */
 PRINT N'== [S12] HV GLD giam 5% + ghi 1 diem ==';
 BEGIN TRAN;
@@ -431,8 +415,8 @@ BEGIN TRY
     VALUES (N'HV S12', N'Nam', '1990-01-01', '000000002121', '0900002121', '2020-01-01', 200);
     DECLARE @HV_S12 INT = SCOPE_IDENTITY();
     INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-    VALUES (@HV_S12, '2020-01-01T00:00:00', 'SIL'),
-           (@HV_S12, '2025-01-01T00:00:00', 'GLD');
+    VALUES (@HV_S12, '2020-01-01T00:00:00', @HangSIL),
+           (@HV_S12, '2025-01-01T00:00:00', @HangGLD);
     DELETE @Dong;
     INSERT @Dong (STT, MaSP, MaGoi, SoLuong) VALUES (1, @MaSP, NULL, 1);
     EXEC dbo.usp_ThanhToan_HoaDon -9001, -9001, @Dong, N'Tiền mặt', 1, @HV_S12,
@@ -447,16 +431,7 @@ BEGIN TRY
     SET @Pass += 1; PRINT N'  PASS: S12';
 END TRY
 BEGIN CATCH
-    SET @Err = ERROR_NUMBER();
-    IF @Err = 245
-    BEGIN
-        SET @Known += 1;
-        PRINT N'  [CAN XAC NHAN] S12: loi 245 trong usp_Loyalty_GhiDiem (@Ung INT <- MaHang CHAR(3)); giao dich bi rollback.';
-    END
-    ELSE
-    BEGIN
-        SET @Fail += 1; PRINT N'  [FAIL] S12: ' + ERROR_MESSAGE();
-    END
+    SET @Fail += 1; PRINT N'  [FAIL] S12: ' + ERROR_MESSAGE();
 END CATCH;
 IF @@TRANCOUNT > 0 ROLLBACK;
 
@@ -491,8 +466,7 @@ END CATCH;
 IF @@TRANCOUNT > 0 ROLLBACK;
 
 /* ---------------------------------------------------------------------
-   S14) HV cu mua SP < 100.000 → @SoDiem = 0, khong cham nhanh nang hang (245),
-        xac nhan duong COMMIT thanh cong cua luong co hoi vien.
+   S14) HV cu mua SP < 100.000 → @SoDiem = 0, xac nhan duong COMMIT thanh cong cua luong co hoi vien.
    --------------------------------------------------------------------- */
 PRINT N'== [S14] HV cu mua SP 50.000 (COMMIT thanh cong, 0 diem) ==';
 BEGIN TRAN;
@@ -502,7 +476,7 @@ BEGIN TRY
     VALUES (N'HV S14', N'Nam', '1990-01-01', '000000002141', '0900002141', '2020-01-01', 0);
     DECLARE @HV_S14 INT = SCOPE_IDENTITY();
     INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-    VALUES (@HV_S14, '2020-01-01T00:00:00', 'SIL');
+    VALUES (@HV_S14, '2020-01-01T00:00:00', @HangSIL);
     DELETE @Dong;
     INSERT @Dong (STT, MaSP, MaGoi, SoLuong) VALUES (1, @MaSP, NULL, 1);
     EXEC dbo.usp_ThanhToan_HoaDon -9001, -9001, @Dong, N'Tiền mặt', 1, @HV_S14,

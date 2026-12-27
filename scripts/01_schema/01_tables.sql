@@ -17,7 +17,7 @@ GO
 IF OBJECT_ID(N'dbo.HangThanhVien', N'U') IS NULL
 CREATE TABLE dbo.HangThanhVien
 (
-    MaHang        CHAR(3)       NOT NULL,                       -- 'SIL','GLD','PLT'
+    MaHang        INT           IDENTITY(1,1) NOT NULL,           -- 1=Silver, 2=Gold, 3=Platinum
     TenHang       NVARCHAR(20)  NOT NULL,
     DiemToiThieu  INT           NOT NULL,                       -- Silver = 0
     TyLeGiamGia   DECIMAL(4,3)  NOT NULL,                       -- 0.050 = 5%
@@ -66,7 +66,7 @@ CREATE TABLE dbo.LichSuHang
 (
     MaHV             INT          NOT NULL,
     ThoiDiemHieuLuc  DATETIME2(3) NOT NULL,
-    MaHang           CHAR(3)      NOT NULL,
+    MaHang           INT          NOT NULL,
     CONSTRAINT PK_LichSuHang PRIMARY KEY CLUSTERED (MaHV, ThoiDiemHieuLuc),   -- RB-34
     CONSTRAINT FK_LichSuHang_HoiVien FOREIGN KEY (MaHV)
         REFERENCES dbo.HoiVien (MaHV) ON DELETE NO ACTION ON UPDATE NO ACTION,

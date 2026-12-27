@@ -437,5 +437,345 @@ module.exports = function module1Routes({ getBookingTable }) {
     }
   });
 
+  // =====================================================================
+  // PHẦN API DEMO ĐỘC LẬP CHO 5 PROC + 4 FUNCTION CỦA MODULE MEMBERSHIP
+  // (scripts/02_programmability/10_procs_membership.sql & 00_functions.sql)
+  // Không đụng dbo.usp_ThanhToan_HoaDon (luồng thanh toán của M2/Thảo).
+  // Lưu ý quan trọng: 3 proc con (usp_DangKy_HV, usp_Tao_GoiDaMua,
+  // usp_Loyalty_GhiDiem) KHÔNG tự BEGIN/COMMIT và ném lỗi 50010 nếu
+  // @@TRANCOUNT = 0 → API tự mở transaction qua withTransaction().
+  // =====================================================================
+
+  // Kiểm tra CCCD đúng 12 chữ số (khớp CK_HoiVien_CCCD trong 01_tables.sql)
+  function asCCCD(value, name) {
+    if (typeof value !== "string" || !/^\d{12}$/.test(value)) {
+      throw new Error(`${name} phải gồm đúng 12 chữ số.`);
+    }
+    return value;
+  }
+
+  // Kiểm tra SĐT đúng 10 chữ số, bắt đầu bằng 0 (khớp CK_HoiVien_SDT)
+  function asSDT(value, name) {
+    if (typeof value !== "string" || !/^0\d{9}$/.test(value)) {
+      throw new Error(`${name} phải gồm đúng 10 chữ số và bắt đầu bằng 0.`);
+    }
+    return value;
+  }
+
+  // Chuyển chuỗi ISO datetime tùy chọn thành đối tượng Date (giữ nguyên giờ tường
+  // theo UTC) để truyền cho sql.DateTime2(3) mà không bị tedious lệch múi giờ -7h.
+  // Trả về null khi không truyền → SQL proc dùng SYSDATETIME().
+  function asDateTime2(value, name) {
+    if (value === undefined || value === null || value === "") return null;
+    if (typeof value !== "string") {
+      throw new Error(`${name} phải là chuỗi ISO datetime hợp lệ (vd: 2026-06-01T00:00:01).`);
+    }
+    const m = value
+      .trim()
+      .match(/^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?(?:Z)?$/);
+    if (!m) {
+      throw new Error(`${name} phải là chuỗi ISO datetime hợp lệ (vd: 2026-06-01T00:00:01).`);
+    }
+    const [, y, mo, d, h, mi, s = "00", ms = "0"] = m;
+    const parsed = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}.${ms.padEnd(3, "0")}Z`);
+    if (
+      Number.isNaN(parsed.getTime()) ||
+      parsed.getUTCFullYear() !== Number(y) ||
+      parsed.getUTCMonth() + 1 !== Number(mo) ||
+      parsed.getUTCDate() !== Number(d)
+    ) {
+      throw new Error(`${name} không phải ngày/giờ hợp lệ.`);
+    }
+    return parsed;
+  }
+
+  // Mở transaction cho các proc con, tự COMMIT khi thành công / ROLLBACK khi lỗi.
+  // Lưu ý: mssql v11 Transaction không có thuộc tính `isActive`, nên theo dõi qua
+  // sự kiện 'rollback' và cờ `_aborted` để tránh rò rỉ transaction chưa đóng.
+  async function withTransaction(callback) {
+    const pool = await getPool();
+    const transaction = pool.transaction();
+    await transaction.begin();
+    let rolledBack = false;
+    transaction.on("rollback", () => {
+      rolledBack = true;
+    });
+    try {
+      const result = await callback(transaction.request());
+      await transaction.commit();
+      return result;
+    } catch (err) {
+      if (!rolledBack && !transaction._aborted) {
+        await transaction.rollback().catch(() => {});
+      }
+      throw err;
+    }
+  }
+
+  // 5.1 POST /api/m1/dang-ky-hoi-vien
+  // Gọi dbo.usp_DangKy_HV trong transaction (bắt buộc để tránh 50010).
+  // Input: HoTenHV, GioiTinh, NgaySinh, CCCD, SDTHV, Email?, NgayDangKy, Now?
+  // Output: @MaHV INT, @TaoMoi BIT (1 = tạo mới, 0 = trả mã hồ sơ cũ).
+  // Lỗi SQL có thể gặp: 50010 (thiếu transaction), 50014 (SĐT/CCCD trùng người khác),
+  // 50017 (chưa có hạng Silver), 547 (vi phạm CHECK/FK) → sendErr trả status 400.
+  router.post("/dang-ky-hoi-vien", async (req, res) => {
+    try {
+      const hoTenHV = req.body?.hoTenHV;
+      const gioiTinh = req.body?.gioiTinh;
+      const ngaySinh = asDateStr(req.body?.ngaySinh, "ngaySinh");
+      const cccd = asCCCD(req.body?.cccd, "cccd");
+      const sdtHV = asSDT(req.body?.sdtHV, "sdtHV");
+      const email =
+        typeof req.body?.email === "string" && req.body.email.trim()
+          ? req.body.email.trim()
+          : null;
+      const ngayDangKy = asDateStr(req.body?.ngayDangKy, "ngayDangKy");
+      const now = asDateTime2(req.body?.now, "now");
+
+      if (typeof hoTenHV !== "string" || !hoTenHV.trim() || hoTenHV.trim().length > 100) {
+        throw new Error("hoTenHV không được để trống và tối đa 100 ký tự.");
+      }
+      if (!["Nam", "Nữ", "Khác"].includes(gioiTinh)) {
+        throw new Error("gioiTinh phải là Nam, Nữ hoặc Khác.");
+      }
+      if (email !== null && (email.length > 100 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))) {
+        throw new Error("email không đúng định dạng hoặc vượt quá 100 ký tự.");
+      }
+      if (ngayDangKy < ngaySinh) {
+        throw new Error("ngayDangKy phải lớn hơn hoặc bằng ngaySinh.");
+      }
+
+      const result = await withTransaction(async (request) =>
+        request
+          .input("HoTenHV", sql.NVarChar(100), hoTenHV.trim())
+          .input("GioiTinh", sql.NVarChar(4), gioiTinh)
+          .input("NgaySinh", sql.Date, ngaySinh)
+          .input("CCCD", sql.VarChar(12), cccd)
+          .input("SDTHV", sql.VarChar(10), sdtHV)
+          .input("Email", sql.VarChar(100), email)
+          .input("NgayDangKy", sql.Date, ngayDangKy)
+          .input("Now", sql.DateTime2(3), now)
+          .output("MaHV", sql.Int)
+          .output("TaoMoi", sql.Bit)
+          .execute("dbo.usp_DangKy_HV"),
+      );
+
+      const maHV = result.output.MaHV;
+      const taoMoi = Boolean(result.output.TaoMoi);
+      res.json({
+        ok: true,
+        maHV,
+        taoMoi,
+        message: taoMoi
+          ? `Đã đăng ký hội viên mới, mã HV = ${maHV} (hạng Silver).`
+          : `SĐT/CCCD đã tồn tại, trả về mã hội viên cũ ${maHV}.`,
+      });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
+  // 5.2 POST /api/m1/tao-goi-da-mua
+  // Gọi dbo.usp_Tao_GoiDaMua trong transaction (proc con → tránh 50010).
+  // Input: @MaHD INT, @STT SMALLINT (dòng ChiTietHoaDonGoi đã tồn tại).
+  // Output: @MaGoiDM INT (mã GoiDaMua vừa tạo).
+  // Lỗi có thể gặp: 50010 (thiếu transaction), 50017 (dòng gói không tồn tại /
+  // hóa đơn thiếu hội viên), 50004 (chi nhánh không hoạt động hoặc thiếu tiện ích).
+  router.post("/tao-goi-da-mua", async (req, res) => {
+    try {
+      const maHD = asInt(req.body?.maHD, "maHD");
+      const stt = asInt(req.body?.stt, "stt");
+      if (stt < 1 || stt > 32767) {
+        throw new Error("stt phải nằm trong khoảng 1..32767 (SMALLINT).");
+      }
+
+      const result = await withTransaction(async (request) =>
+        request
+          .input("MaHD", sql.Int, maHD)
+          .input("STT", sql.SmallInt, stt)
+          .output("MaGoiDM", sql.Int)
+          .execute("dbo.usp_Tao_GoiDaMua"),
+      );
+
+      const maGoiDM = result.output.MaGoiDM;
+      res.json({
+        ok: true,
+        maGoiDM,
+        message: `Đã tạo gói đã mua số ${maGoiDM} từ hóa đơn ${maHD}, dòng ${stt}.`,
+      });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
+  // 5.3 POST /api/m1/ghi-diem
+  // Gọi dbo.usp_Loyalty_GhiDiem trong transaction (proc con → tránh 50010).
+  // Input: @MaHD INT, @MaHV INT, @TongTienHang DECIMAL(18,0), @NgayLap DATE, @Now?
+  // Output: @SoDiem INT (FLOOR(TongTienHang/100000)), @HangMoi INT (NULL nếu không đổi hạng).
+  // HangThanhVien.MaHang đã chuyển sang INT IDENTITY(1,1) khớp @Ung INT và @HangMoi INT OUTPUT.
+  router.post("/ghi-diem", async (req, res) => {
+    try {
+      const maHD = asInt(req.body?.maHD, "maHD");
+      const maHV = asInt(req.body?.maHV, "maHV");
+      const tongTienHang = asMoney(req.body?.tongTienHang, "tongTienHang");
+      const ngayLap = asDateStr(req.body?.ngayLap, "ngayLap");
+      const now = asDateTime2(req.body?.now, "now");
+
+      const result = await withTransaction(async (request) =>
+        request
+          .input("MaHD", sql.Int, maHD)
+          .input("MaHV", sql.Int, maHV)
+          .input("TongTienHang", sql.Decimal(18, 0), tongTienHang)
+          .input("NgayLap", sql.Date, ngayLap)
+          .input("Now", sql.DateTime2(3), now)
+          .output("SoDiem", sql.Int)
+          .output("HangMoi", sql.Int)
+          .execute("dbo.usp_Loyalty_GhiDiem"),
+      );
+
+      const soDiem = result.output.SoDiem;
+      const hangMoi = result.output.HangMoi;
+      res.json({
+        ok: true,
+        soDiem,
+        hangMoi,
+        message: `Đã ghi ${soDiem} điểm cho hội viên ${maHV} từ hóa đơn ${maHD}.`,
+      });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
+  // 5.4 POST /api/m1/job-het-han-goi
+  // Gọi dbo.usp_Job_HetHanGoi(@Now): một lệnh UPDATE đơn lẻ, idempotent, không cần transaction API.
+  // Input: now? (ISO datetime; NULL → SYSDATETIME() trong SQL).
+  router.post("/job-het-han-goi", async (req, res) => {
+    try {
+      const now = asDateTime2(req.body?.now, "now");
+      const pool = await getPool();
+      await pool
+        .request()
+        .input("Now", sql.DateTime2(3), now)
+        .execute("dbo.usp_Job_HetHanGoi");
+      res.json({ ok: true, message: "Đã xử lý hết hạn gói." });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
+  // 5.5 POST /api/m1/job-het-han-diem
+  // Gọi dbo.usp_Job_HetHanDiem(@Now): proc tự BEGIN TRAN / COMMIT nội bộ, idempotent.
+  // Input: now? (ISO datetime; NULL → SYSDATETIME() trong SQL).
+  // [Cần xác nhận] Thời điểm @Now ghi LichSuHang không được đẩy lên 1 ms khi trùng
+  // ThoiDiemHieuLuc cũ (khác usp_Loyalty_GhiDiem), mã SQL gốc giữ nguyên.
+  router.post("/job-het-han-diem", async (req, res) => {
+    try {
+      const now = asDateTime2(req.body?.now, "now");
+      const pool = await getPool();
+      await pool
+        .request()
+        .input("Now", sql.DateTime2(3), now)
+        .execute("dbo.usp_Job_HetHanDiem");
+      res.json({ ok: true, message: "Đã xử lý hết hạn điểm." });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
+  // 5.6 GET /api/m1/co-goi-hieu-luc
+  // Gọi dbo.fn_CoGoiHieuLuc(@MaHV, @HomNay) → BIT (1 = có gói còn hiệu lực).
+  // Input: maHV (bắt buộc), homNay? (YYYY-MM-DD; NULL → ngày hệ thống của SQL).
+  router.get("/co-goi-hieu-luc", async (req, res) => {
+    try {
+      const maHV = asInt(req.query.maHV, "maHV");
+      const homNay = req.query.homNay ? asDateStr(req.query.homNay, "homNay") : null;
+      const pool = await getPool();
+      const r = await pool
+        .request()
+        .input("MaHV", sql.Int, maHV)
+        .input("HomNay", sql.Date, homNay)
+        .query(
+          "SELECT dbo.fn_CoGoiHieuLuc(@MaHV, ISNULL(@HomNay, CAST(SYSDATETIME() AS DATE))) AS coGoiHieuLuc, " +
+            "CONVERT(VARCHAR(10), ISNULL(@HomNay, CAST(SYSDATETIME() AS DATE)), 23) AS homNay;",
+        );
+      const row = r.recordset[0];
+      res.json({
+        ok: true,
+        maHV,
+        homNay: row?.homNay ?? homNay,
+        coGoiHieuLuc: row?.coGoiHieuLuc ? 1 : 0,
+      });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
+  // 5.7 GET /api/m1/ty-le-giam
+  // Gọi dbo.fn_TraHang_TyLeGiam(@MaHV) → bảng 1 dòng TyLeGiamGia (mặc định 0).
+  router.get("/ty-le-giam", async (req, res) => {
+    try {
+      const maHV = asInt(req.query.maHV, "maHV");
+      const pool = await getPool();
+      const r = await pool
+        .request()
+        .input("MaHV", sql.Int, maHV)
+        .query("SELECT TyLeGiamGia FROM dbo.fn_TraHang_TyLeGiam(@MaHV);");
+      res.json({
+        ok: true,
+        maHV,
+        tyLeGiamGia: Number(r.recordset[0]?.TyLeGiamGia ?? 0),
+      });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
+  // 5.8 GET /api/m1/tien-ich
+  // Gọi dbo.fn_TienIchChoLoaiGoi(@LoaiGoi) → NVARCHAR(100) (NULL nếu loại không khớp).
+  // Input: loaiGoi (Gym, Yoga, PT 1-1, Spa).
+  router.get("/tien-ich", async (req, res) => {
+    try {
+      const loaiGoi = typeof req.query.loaiGoi === "string" ? req.query.loaiGoi.trim() : "";
+      if (!loaiGoi || loaiGoi.length > 10) {
+        throw new Error("loaiGoi là bắt buộc và tối đa 10 ký tự (Gym, Yoga, PT 1-1, Spa).");
+      }
+      const pool = await getPool();
+      const r = await pool
+        .request()
+        .input("LoaiGoi", sql.NVarChar(10), loaiGoi)
+        .query("SELECT dbo.fn_TienIchChoLoaiGoi(@LoaiGoi) AS tenTienIch;");
+      res.json({
+        ok: true,
+        loaiGoi,
+        tenTienIch: r.recordset[0]?.tenTienIch ?? null,
+      });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
+  // 5.9 GET /api/m1/so-buoi-con-lai
+  // Gọi dbo.fn_SoBuoiPTConLai(@MaGoiDM) → bảng (SoBuoiConLai, SoBuoiCoTheDat).
+  // Trả null nếu @MaGoiDM không tồn tại (hàm trả về 0 dòng).
+  router.get("/so-buoi-con-lai", async (req, res) => {
+    try {
+      const maGoiDM = asInt(req.query.maGoiDM, "maGoiDM");
+      const pool = await getPool();
+      const r = await pool
+        .request()
+        .input("MaGoiDM", sql.Int, maGoiDM)
+        .query("SELECT SoBuoiConLai, SoBuoiCoTheDat FROM dbo.fn_SoBuoiPTConLai(@MaGoiDM);");
+      const row = r.recordset[0];
+      res.json({
+        ok: true,
+        maGoiDM,
+        soBuoiConLai: row?.SoBuoiConLai ?? null,
+        soBuoiCoTheDat: row?.SoBuoiCoTheDat ?? null,
+      });
+    } catch (err) {
+      sendErr(res, err);
+    }
+  });
+
   return router;
 };

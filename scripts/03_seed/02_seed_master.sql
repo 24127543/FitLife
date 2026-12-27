@@ -73,20 +73,24 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.HoiVien AS h WHERE h.CCCD = s.CCCD)
 PRINT N'  [SEED] HoiVien moi them: ' + CAST(@@ROWCOUNT AS NVARCHAR(10));
 
 /* ---------------------------------------------------------------------
-   2) LichSuHang: moi HV moi bat dau o SIL; nang GLD/PLT theo DiemTichLuy
+   2) LichSuHang: moi HV moi bat dau o Silver; nang Gold/Platinum theo DiemTichLuy
       (nguong 200 / 500 khop 01_seed_catalog.sql).
    --------------------------------------------------------------------- */
+DECLARE @HangSilver INT   = (SELECT MaHang FROM dbo.HangThanhVien WHERE TenHang = N'Silver');
+DECLARE @HangGold INT     = (SELECT MaHang FROM dbo.HangThanhVien WHERE TenHang = N'Gold');
+DECLARE @HangPlatinum INT = (SELECT MaHang FROM dbo.HangThanhVien WHERE TenHang = N'Platinum');
+
 INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-SELECT m.MaHV, CAST(m.NgayDangKy AS DATETIME2(3)), N'SIL'
+SELECT m.MaHV, CAST(m.NgayDangKy AS DATETIME2(3)), @HangSilver
 FROM @Moi AS m;
 
 INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-SELECT m.MaHV, DATEADD(DAY, 30, CAST(m.NgayDangKy AS DATETIME2(3))), N'GLD'
+SELECT m.MaHV, DATEADD(DAY, 30, CAST(m.NgayDangKy AS DATETIME2(3))), @HangGold
 FROM @Moi AS m
 WHERE m.DiemTichLuy >= 200;
 
 INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-SELECT m.MaHV, DATEADD(DAY, 60, CAST(m.NgayDangKy AS DATETIME2(3))), N'PLT'
+SELECT m.MaHV, DATEADD(DAY, 60, CAST(m.NgayDangKy AS DATETIME2(3))), @HangPlatinum
 FROM @Moi AS m
 WHERE m.DiemTichLuy >= 500;
 
