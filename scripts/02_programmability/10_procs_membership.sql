@@ -135,8 +135,7 @@ GO
 --            bằng 0 thì thoát ngay. Chỉ nâng hạng, không hạ hạng; đẩy @Now lên 1 ms nếu
 --            trùng ThoiDiemHieuLuc cuối để tránh trùng PK LichSuHang.
 --            Phụ thuộc: trg_LichSuDiem_BaoVe, trg_LichSuHang_BaoVe (90_triggers.sql).
---            Cần xác nhận: @Ung INT nhận MaHang CHAR(3) từ HangThanhVien → lỗi chuyển đổi 245
---            khi có nâng hạng; mã gốc giữ nguyên, test ghi nhận ở 04_tests/10_test_membership.sql (P6).
+--            Ghi chú kiểu: HangThanhVien.MaHang là INT IDENTITY(1,1), khớp @Ung INT và @HangMoi INT OUTPUT.
 -- ============================================
 CREATE OR ALTER PROCEDURE dbo.usp_Loyalty_GhiDiem
     @MaHD INT, @MaHV INT, @TongTienHang DECIMAL(18,0), @NgayLap DATE,

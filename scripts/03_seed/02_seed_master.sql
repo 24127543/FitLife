@@ -6,8 +6,8 @@
    Nguon lien quan (khong lap lai o day):
      - dbo.HangThanhVien (3 hang: SIL/GLD/PLT) va dbo.GoiDichVu (12 goi):
        da seed trong 03_seed/01_seed_catalog.sql.
-     - dbo.ChiNhanh (12) va dbo.NhanVien (120): da seed trong 03_seed/05_seed_facility_v5.sql
-       cua Tai (khong sua file cua owner khac).
+     - dbo.ChiNhanh (12) va dbo.NhanVien (120): duoc dam bao boi 03_seed_transactions.sql / 05_seed_roles_hr_pt.sql
+       (co the da co san tu seed truoc).
 
    Du lieu:
      - 40.050 HoiVien, ma CCCD/SDTHV tao deterministic theo stt 1..40050
@@ -73,20 +73,24 @@ WHERE NOT EXISTS (SELECT 1 FROM dbo.HoiVien AS h WHERE h.CCCD = s.CCCD)
 PRINT N'  [SEED] HoiVien moi them: ' + CAST(@@ROWCOUNT AS NVARCHAR(10));
 
 /* ---------------------------------------------------------------------
-   2) LichSuHang: moi HV moi bat dau o SIL; nang GLD/PLT theo DiemTichLuy
+   2) LichSuHang: moi HV moi bat dau o Silver; nang Gold/Platinum theo DiemTichLuy
       (nguong 200 / 500 khop 01_seed_catalog.sql).
    --------------------------------------------------------------------- */
+DECLARE @HangSilver INT   = (SELECT MaHang FROM dbo.HangThanhVien WHERE TenHang = N'Silver');
+DECLARE @HangGold INT     = (SELECT MaHang FROM dbo.HangThanhVien WHERE TenHang = N'Gold');
+DECLARE @HangPlatinum INT = (SELECT MaHang FROM dbo.HangThanhVien WHERE TenHang = N'Platinum');
+
 INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-SELECT m.MaHV, CAST(m.NgayDangKy AS DATETIME2(3)), N'SIL'
+SELECT m.MaHV, CAST(m.NgayDangKy AS DATETIME2(3)), @HangSilver
 FROM @Moi AS m;
 
 INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-SELECT m.MaHV, DATEADD(DAY, 30, CAST(m.NgayDangKy AS DATETIME2(3))), N'GLD'
+SELECT m.MaHV, DATEADD(DAY, 30, CAST(m.NgayDangKy AS DATETIME2(3))), @HangGold
 FROM @Moi AS m
 WHERE m.DiemTichLuy >= 200;
 
 INSERT dbo.LichSuHang (MaHV, ThoiDiemHieuLuc, MaHang)
-SELECT m.MaHV, DATEADD(DAY, 60, CAST(m.NgayDangKy AS DATETIME2(3))), N'PLT'
+SELECT m.MaHV, DATEADD(DAY, 60, CAST(m.NgayDangKy AS DATETIME2(3))), @HangPlatinum
 FROM @Moi AS m
 WHERE m.DiemTichLuy >= 500;
 

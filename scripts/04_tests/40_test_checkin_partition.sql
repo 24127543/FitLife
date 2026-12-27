@@ -62,6 +62,8 @@ IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_Filtered_CheckIn_MaHV_Dan
     DROP INDEX IX_Filtered_CheckIn_MaHV_DangMo ON dbo.CheckIn;
 IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CheckIn_MaHV_ThoiGianVao' AND object_id = OBJECT_ID(N'dbo.CheckIn'))
     DROP INDEX IX_CheckIn_MaHV_ThoiGianVao ON dbo.CheckIn;
+IF EXISTS (SELECT 1 FROM sys.indexes WHERE name = N'IX_CheckIn_MaHV' AND object_id = OBJECT_ID(N'dbo.CheckIn'))
+    DROP INDEX IX_CheckIn_MaHV ON dbo.CheckIn;
 GO
 
 SET STATISTICS IO ON;
@@ -82,15 +84,17 @@ SET STATISTICS TIME OFF;
 GO
 
 -- Tao lai Filtered Index & Index MaHV
-CREATE NONCLUSTERED INDEX IX_Filtered_CheckIn_MaHV_DangMo
+CREATE UNIQUE NONCLUSTERED INDEX IX_Filtered_CheckIn_MaHV_DangMo
     ON dbo.CheckIn (MaHV)
     INCLUDE (MaCN, MaThietBi, ThoiGianVao)
     WHERE ThoiGianRa IS NULL
-    ON PS_CheckIn_ThoiGianVao (ThoiGianVao);
+    ON [PRIMARY];
 CREATE NONCLUSTERED INDEX IX_CheckIn_MaHV_ThoiGianVao
     ON dbo.CheckIn (MaHV, ThoiGianVao DESC)
     INCLUDE (MaCN, MaThietBi, ThoiGianRa)
     ON PS_CheckIn_ThoiGianVao (ThoiGianVao);
+CREATE NONCLUSTERED INDEX IX_CheckIn_MaHV
+    ON dbo.CheckIn (MaHV);
 GO
 
 SET STATISTICS IO ON;
@@ -178,15 +182,18 @@ SET @Pass += 1; -- T2 benchmark da chay
 
 BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = -9301)
-        INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9301, N'CN M3 Test', N'Đang hoạt động');
+        INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai)
+        VALUES (-9301, N'CN M3 Test', N'Dia chi test 9301', '0900009301', '06:00', '22:00', 100, N'Đang hoạt động');
     IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = -9304)
-        INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9304, N'CN M3 Khac', N'Đang hoạt động');
+        INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai)
+        VALUES (-9304, N'CN M3 Khac', N'Dia chi test 9304', '0900009304', '06:00', '22:00', 100, N'Đang hoạt động');
     IF NOT EXISTS (SELECT 1 FROM dbo.ThietBi WHERE MaThietBi = 'TB-T3-01')
         INSERT dbo.ThietBi (MaThietBi, TenThietBi, MaCN, TrangThai) VALUES ('TB-T3-01', N'Cong Test 1', -9301, N'Hoạt động');
     IF NOT EXISTS (SELECT 1 FROM dbo.ThietBi WHERE MaThietBi = 'TB-T3-02')
         INSERT dbo.ThietBi (MaThietBi, TenThietBi, MaCN, TrangThai) VALUES ('TB-T3-02', N'Cong Test 2', -9304, N'Hoạt động');
     IF NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = -9301)
-        INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9301, N'NV M3 Test');
+        INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu)
+        VALUES (-9301, N'NV M3 Test', '0910009301', 10000000, N'Đang làm', N'Nhân viên bán hàng');
 
     DECLARE @HV_T3 INT = (SELECT MaHV FROM dbo.HoiVien WHERE CCCD = '730000000001');
     IF @HV_T3 IS NULL
@@ -268,9 +275,11 @@ BEGIN TRY
     JOIN dbo.HoiVien hv ON hv.MaHV = dm.MaHV WHERE hv.CCCD IN ('730000000002', '730000000003');
 
     IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = -9302)
-        INSERT dbo.ChiNhanh (MaCN, TenCN, TrangThai) VALUES (-9302, N'CN M3 PT', N'Đang hoạt động');
+        INSERT dbo.ChiNhanh (MaCN, TenCN, DiaChi, SDT, GioMo, GioDong, SucChua, TrangThai)
+        VALUES (-9302, N'CN M3 PT', N'Dia chi test 9302', '0900009302', '06:00', '22:00', 100, N'Đang hoạt động');
     IF NOT EXISTS (SELECT 1 FROM dbo.NhanVien WHERE MaNV = -9302)
-        INSERT dbo.NhanVien (MaNV, HoTen) VALUES (-9302, N'HLV M3 Test');
+        INSERT dbo.NhanVien (MaNV, HoTen, SDT, LuongCoBan, TrangThai, ChucVu)
+        VALUES (-9302, N'HLV M3 Test', '0910009302', 10000000, N'Đang làm', N'HLV');
     IF NOT EXISTS (SELECT 1 FROM dbo.HLV WHERE MaNV = -9302)
         INSERT dbo.HLV (MaNV) VALUES (-9302);
     IF NOT EXISTS (SELECT 1 FROM dbo.LichSuCongTac WHERE MaNV = -9302)

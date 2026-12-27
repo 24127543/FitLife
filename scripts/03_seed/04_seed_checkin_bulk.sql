@@ -1,12 +1,9 @@
 -- OWNER: Tony
 /*********************************************************************************
  * File:      04_seed_checkin_bulk.sql
- * Loại:      Seed Bulk Data (Module 3 — ThietBi & CheckIn, theo Báo cáo GĐ2)
- * Schema:    dbo
- * Tác dụng:  1) Seed 24 thiết bị (2 cổng/chi nhánh) vào dbo.ThietBi.
- *            2) Sinh 360.000 dòng dbo.CheckIn rải đều qua 12 tháng năm 2026
- *               (6 batch x 60.000 dòng) để kiểm chứng Partition Elimination (KT-01).
- * Ghi chú:   Idempotent: bỏ qua nếu CheckIn đã >= 300.000 dòng.
+ * Loai:      Seed bulk CheckIn (M3 / KB-05 / KT-01)
+ * Tac dung:  Tao 360.000 check-in trong nam 2026; toi da mot check-in mo / hoi vien.
+ * Ghi chu:   Idempotent: bo qua neu dbo.CheckIn da co it nhat 300.000 dong.
  *********************************************************************************/
 USE FitLifeHub;
 GO
@@ -15,35 +12,15 @@ SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 GO
 
-IF NOT EXISTS (SELECT 1 FROM dbo.HoiVien) OR NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh)
+IF NOT EXISTS (SELECT 1 FROM dbo.HoiVien)
+   OR NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh)
+   OR NOT EXISTS (SELECT 1 FROM dbo.ThietBi WHERE TrangThai = N'Hoạt động')
 BEGIN
-    RAISERROR(N'Thieu du lieu HoiVien hoac ChiNhanh. Hay chay 02_seed_master.sql va 05_seed_facility_v5.sql truoc.', 16, 1);
+    RAISERROR(N'Thieu HoiVien, ChiNhanh hoac ThietBi hoat dong. Hay chay cac seed 01-03 truoc.', 16, 1);
     RETURN;
 END;
+GO
 
-/* 1) Seed 2 ThietBi cho moi ChiNhanh dang hoat dong (24 thiet bi cho 12 CN) */
-;WITH Gates AS (
-    SELECT 1 AS g UNION ALL SELECT 2
-)
-INSERT INTO dbo.ThietBi (MaThietBi, TenThietBi, MaCN, TrangThai)
-SELECT
-    'TB-' + RIGHT('00' + CAST(cn.MaCN AS VARCHAR(10)), 2) + '-0' + CAST(gt.g AS VARCHAR(1)) AS MaThietBi,
-    N'Cổng QR-0' + CAST(gt.g AS NVARCHAR(1)) + N' (' + cn.TenCN + N')' AS TenThietBi,
-    cn.MaCN,
-    N'Hoạt động'
-FROM dbo.ChiNhanh AS cn
-CROSS JOIN Gates AS gt
-WHERE cn.MaCN > 0
-  AND cn.TrangThai = N'Đang hoạt động'
-  AND NOT EXISTS (
-      SELECT 1 FROM dbo.ThietBi AS tb
-      WHERE tb.MaThietBi = 'TB-' + RIGHT('00' + CAST(cn.MaCN AS VARCHAR(10)), 2) + '-0' + CAST(gt.g AS VARCHAR(1))
-  );
-
-DECLARE @SoTB INT = (SELECT COUNT(*) FROM dbo.ThietBi);
-PRINT N'[SEED ThietBi] Tong so thiet bi hien tai: ' + CAST(@SoTB AS NVARCHAR(10));
-
-/* 2) Seed 360.000 dong CheckIn */
 DECLARE @Existing BIGINT = (SELECT COUNT_BIG(*) FROM dbo.CheckIn);
 IF @Existing >= 300000
 BEGIN
@@ -51,74 +28,79 @@ BEGIN
     RETURN;
 END;
 
+IF @Existing > 0
+BEGIN
+    RAISERROR(N'dbo.CheckIn dang co duoi 300.000 dong. Hay lam sach bang test rieng truoc khi seed lai.', 16, 1);
+    RETURN;
+END;
+
 IF OBJECT_ID(N'tempdb..#HVMap') IS NOT NULL DROP TABLE #HVMap;
 IF OBJECT_ID(N'tempdb..#TBMap') IS NOT NULL DROP TABLE #TBMap;
 
-SELECT ROW_NUMBER() OVER (ORDER BY MaHV) AS rn, MaHV
+SELECT CAST(ROW_NUMBER() OVER (ORDER BY MaHV) AS INT) AS rn, MaHV
 INTO #HVMap
 FROM dbo.HoiVien;
 
-SELECT ROW_NUMBER() OVER (ORDER BY MaCN, MaThietBi) AS rn, MaCN, MaThietBi
+SELECT CAST(ROW_NUMBER() OVER (ORDER BY MaCN, MaThietBi) AS INT) AS rn, MaCN, MaThietBi
 INTO #TBMap
 FROM dbo.ThietBi
 WHERE TrangThai = N'Hoạt động';
 
 DECLARE @MaxHV INT = (SELECT COUNT(*) FROM #HVMap);
 DECLARE @MaxTB INT = (SELECT COUNT(*) FROM #TBMap);
+DECLARE @BatchSize INT = 60000;
+DECLARE @TotalRows BIGINT = 360000;
+DECLARE @OpenRows INT = CASE WHEN @MaxHV < 72000 THEN @MaxHV ELSE 72000 END;
+DECLARE @TotalBatches INT = 6;
+DECLARE @b INT = 1;
 
-IF @MaxTB = 0
+IF @MaxHV = 0 OR @MaxTB = 0
 BEGIN
-    RAISERROR(N'Khong co ThietBi nao Hoat dong.', 16, 1);
+    RAISERROR(N'Khong co HoiVien hoac ThietBi hoat dong de seed CheckIn.', 16, 1);
     RETURN;
 END;
-
-DECLARE @BatchSize INT = 60000;
-DECLARE @TotalBatches INT = 6;   -- 6 * 60.000 = 360.000 dong
-DECLARE @b INT = 1;
 
 WHILE @b <= @TotalBatches
 BEGIN
     DECLARE @Offset BIGINT = CAST(@b - 1 AS BIGINT) * @BatchSize;
 
-    ;WITH Tally AS (
+    ;WITH Tally AS
+    (
         SELECT TOP (@BatchSize)
             ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) + @Offset AS n
         FROM sys.all_objects AS a
         CROSS JOIN sys.all_objects AS b
     ),
-    Gen AS (
+    Gen AS
+    (
         SELECT
             n,
-            ((n * 7919) % @MaxHV) + 1 AS hvRn,
-            ((n * 31)   % @MaxTB) + 1 AS tbRn,
-            DATEADD(
-                MINUTE,
-                ((n * 13) % 60),
-                DATEADD(
-                    HOUR,
-                    CASE WHEN n % 10 < 5 THEN 17 + (n % 4)
-                         ELSE 6 + (n % 15)
-                    END,
-                    CAST(DATEADD(DAY, (n % 365), '2026-01-01') AS DATETIME2(3))
-                )
-            ) AS ThoiGianVao,
-            45 + (n % 75) AS PhutTap
+            CASE WHEN n <= @MaxHV THEN CAST(n AS INT)
+                 ELSE CAST(((n * 7919) % @MaxHV) + 1 AS INT)
+            END AS hvRn,
+            CAST(((n * 131) % @MaxTB) + 1 AS INT) AS tbRn,
+            DATEADD(MINUTE, (n * 37) % 1440,
+                DATEADD(DAY, (n * 13) % 365,
+                    CAST('2026-01-01T05:00:00' AS DATETIME2(3)))) AS ThoiGianVao,
+            30 + (n % 120) AS PhutTap
         FROM Tally
     )
-    INSERT INTO dbo.CheckIn (MaHV, MaCN, MaThietBi, ThoiGianVao, ThoiGianRa)
+    INSERT INTO dbo.CheckIn (MaHV, MaThietBi, MaCN, ThoiGianVao, ThoiGianRa)
     SELECT
         hv.MaHV,
-        tb.MaCN,
         tb.MaThietBi,
+        tb.MaCN,
         g.ThoiGianVao,
-        DATEADD(MINUTE, g.PhutTap, g.ThoiGianVao)
+        CASE WHEN g.n <= @OpenRows THEN NULL
+             ELSE DATEADD(MINUTE, g.PhutTap, g.ThoiGianVao)
+        END
     FROM Gen AS g
     JOIN #HVMap AS hv ON hv.rn = g.hvRn
     JOIN #TBMap AS tb ON tb.rn = g.tbRn;
 
-    PRINT N'  [SEED CheckIn] Batch ' + CAST(@b AS NVARCHAR(5)) + N'/' + CAST(@TotalBatches AS NVARCHAR(5))
-        + N' xong (' + CAST(@@ROWCOUNT AS NVARCHAR(10)) + N' dong).';
-
+    PRINT N'[SEED CheckIn] Batch ' + CAST(@b AS NVARCHAR(5)) + N'/' +
+          CAST(@TotalBatches AS NVARCHAR(5)) + N': ' +
+          CAST(@@ROWCOUNT AS NVARCHAR(10)) + N' dong.';
     SET @b += 1;
 END;
 
@@ -126,5 +108,17 @@ DROP TABLE #HVMap;
 DROP TABLE #TBMap;
 
 DECLARE @FinalCnt BIGINT = (SELECT COUNT_BIG(*) FROM dbo.CheckIn);
-PRINT N'[DONE] Tong so dong dbo.CheckIn hien tai: ' + CAST(@FinalCnt AS NVARCHAR(20));
+DECLARE @OpenCnt BIGINT = (SELECT COUNT_BIG(*) FROM dbo.CheckIn WHERE ThoiGianRa IS NULL);
+PRINT N'[DONE] CheckIn=' + CAST(@FinalCnt AS NVARCHAR(20)) +
+      N'; dang mo=' + CAST(@OpenCnt AS NVARCHAR(20)) + N'.';
+
+IF @FinalCnt <> @TotalRows OR @OpenCnt > @MaxHV
+    RAISERROR(N'Kiem tra seed CheckIn that bai: sai so dong hoac qua mot luot mo / hoi vien.', 16, 1);
+GO
+
+PRINT N'== [04] PHAN BO CHECK-IN THEO THANG ==';
+SELECT YEAR(ThoiGianVao) AS Nam, MONTH(ThoiGianVao) AS Thang, COUNT_BIG(*) AS SoDong
+FROM dbo.CheckIn
+GROUP BY YEAR(ThoiGianVao), MONTH(ThoiGianVao)
+ORDER BY Nam, Thang;
 GO

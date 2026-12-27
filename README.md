@@ -1,106 +1,146 @@
 # FitLife Hub (GĐ2)
 
-## Mục tiêu & deadline
-- **Deadline nộp:** 23:00 ngày 27/12.
-- **Nhóm:** 4 người.
-- **Phạm vi cần xong:** script DB (schema) + stored procedure/function/trigger + index/partition + dữ liệu + ứng dụng gọi proc.
+## 1) Yêu cầu môi trường
 
-## Hiện trạng nhanh
-- Đã có khung schema + seed danh mục (đã copy vào cấu trúc mới): `scripts/01_schema/01_tables.sql`, `scripts/03_seed/01_seed_catalog.sql`.
-- Script cũ còn giữ để tham chiếu: `scripts/01_setup_and_tables.sql`, `scripts/03_data.sql`, `scripts/02_procs_triggers_fns.sql` (trống).
-- Còn cần làm: hoàn thiện proc/function/trigger, partition `CheckIn`, index, data lớn, `app/`.
-- Lưu ý: repo đang có thay đổi/xóa file dở (`git status`) — chốt lại trước khi chia việc.
+- Docker + Docker Compose (chạy SQL Server 2022)
+- Node.js >= 18 (chạy web app demo)
+- `sqlcmd` không cần cài local (đã dùng `sqlcmd` bên trong container MSSQL)
 
-## Cấu trúc thư mục đề xuất (để 4 người làm song song, ít conflict)
-Tách theo **module/owner** (tránh 1 file lớn nhiều người cùng sửa):
+## 2) Chuẩn bị biến môi trường
+
+### 2.1. Biến môi trường cho Docker/DB (repo root)
+
+```bash
+cp .env.example .env
+```
+
+Mặc định trong `.env`:
+
+```env
+MSSQL_SA_PASSWORD=SqlLab_2026!Dev
+MSSQL_PORT=1433
+```
+
+> Nếu đổi password/port, nhớ dùng đúng giá trị đó ở các lệnh deploy bên dưới.
+
+### 2.2. Biến môi trường cho web app
+
+```bash
+cp app/.env.example app/.env
+```
+
+Chỉnh `app/.env` cho khớp DB:
+
+```env
+PORT=3000
+DB_SERVER=localhost
+DB_PORT=1433
+DB_NAME=FitLifeHub
+DB_USER=sa
+DB_PASSWORD=SqlLab_2026!Dev
+
+# Bảng lịch hẹn dùng cho demo (schema chuẩn Chương 2)
+BOOKING_TABLE=LichHenPT
+```
+
+## 3) Chạy Database (SQL Server + deploy script)
+
+### Bước 1: Khởi động SQL Server
+
+```bash
+docker compose up -d
+```
+
+Kiểm tra container:
+
+```bash
+docker compose ps
+```
+
+Chờ MSSQL ở trạng thái `healthy`.
+
+### Bước 2: Chọn 1 trong 2 chế độ deploy
+
+> Chạy từ thư mục gốc repo. Cả 2 lệnh đều sẽ **reset DB + tạo lại schema + nạp lại toàn bộ dữ liệu**.
+
+#### Cách A — Baseline (chưa tối ưu, dùng để đo baseline)
+
+```bash
+docker compose exec -w /scripts mssql /opt/mssql-tools18/bin/sqlcmd \
+  -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -i deploy_baseline.sql
+```
+
+#### Cách B — Optimized (đã tối ưu, sẵn sàng chạy app demo)
+
+```bash
+docker compose exec -w /scripts mssql /opt/mssql-tools18/bin/sqlcmd \
+  -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -i deploy_optimized.sql
+```
+
+### Bước 3: Kiểm tra nhanh DB đã có dữ liệu
+
+```bash
+docker compose exec -T mssql /opt/mssql-tools18/bin/sqlcmd \
+  -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -d FitLifeHub \
+  -Q "SET NOCOUNT ON; SELECT COUNT(*) AS SoBang FROM sys.tables; SELECT TOP 5 name FROM sys.tables ORDER BY name;"
+```
+
+## 4) Chạy Web App (demo)
+
+### Bước 1: Cài dependency
+
+```bash
+cd app
+npm install
+```
+
+### Bước 2: Chạy app
+
+```bash
+npm start
+```
+
+Hoặc chạy dev mode (auto-reload):
+
+```bash
+npm run dev
+```
+
+### Bước 3: Mở trình duyệt
+
+- App: http://localhost:3000
+- Health check API: http://localhost:3000/api/health
+
+Nếu `api/health` trả về `ok: true` là app đã kết nối DB thành công.
+
+## 5) Cấu trúc scripts (hiện tại)
 
 ```text
 scripts/
-  00_reset_db.sql
-
+  00_reset_db.sql                 # reset DB (được 2 file deploy gọi)
+  deploy_baseline.sql              # deploy baseline (chưa tối ưu) + seed đầy đủ
+  deploy_optimized.sql             # deploy optimized (partition/index) + seed đầy đủ
   01_schema/
-    01_tables.sql                  # NGUỒN SỰ THẬT: bảng + PK/FK/CHECK/DEFAULT (1 người sở hữu)
-    02_indexes.sql                 # index hiệu năng (làm sau khi query/proc chốt)
-    03_partition_checkin.sql       # partition function/scheme + bảng CheckIn
-
+    01_tables.sql                  # schema Chương 2 (PK/FK/CHECK/DEFAULT)
+    03_partition_checkin.sql       # partition optimization (CheckIn/LichHenPT)
+    02_indexes.sql                 # index optimization
   02_programmability/
-    00_functions.sql               # hàm dùng chung
-    10_procs_membership.sql        # OWNER: Thien (HoiVien/Hang/GoiDaMua/LichSuDiem...)
-    20_procs_sales.sql             # OWNER: Thao (HoaDon/ChiTiet/ChiTietHoaDonGoi...)
-    30_procs_facility.sql          # OWNER: Tai  (ChiNhanh/NhanVien/TienIch/master...)
-    40_procs_checkin_report.sql    # OWNER: Tony (CheckIn + truy vấn báo cáo/partition)
-    90_triggers.sql                # trigger (tách thêm 91_*.sql nếu nhiều)
-
+    00_functions.sql
+    10_procs_membership.sql
+    20_procs_sales.sql
+    30_procs_facility.sql
+    40_procs_checkin_report.sql
+    90_triggers.sql
   03_seed/
-    01_seed_catalog.sql            # HangThanhVien, GoiDichVu, TienIch
-    02_seed_master.sql             # ChiNhanh, NhanVien, HoiVien, LichSuHang
-    03_seed_transactions.sql       # HoaDon -> ChiTiet -> CTHDGoi -> GoiDaMua -> LichSuDiem
-    04_seed_checkin_bulk.sql       # 300k-500k dòng CheckIn (chia batch)
-
-  04_tests/
-    01_smoke_schema.sql
-    10_test_membership.sql
-    20_test_sales.sql
-    30_test_facility.sql
-    40_test_checkin_partition.sql
-
-  deploy.sql                       # chạy đúng thứ tự (sqlcmd :r)
-  deploy_seed.sql                  # chỉ chạy seed/data
+    01_seed_catalog.sql            # HangThanhVien, GoiDichVu
+    02_seed_master.sql             # HoiVien, LichSuHang
+    03_seed_transactions.sql       # giao dịch/hóa đơn/gói đã mua/điểm/...
+    04_seed_checkin_bulk.sql       # bulk CheckIn 300k-500k dòng
+    05_seed_roles_hr_pt.sql        # role HR + lịch PT + đánh giá + hoa hồng
 ```
 
-> Ghi chú: có thể giữ tên file cũ để chạy ngay, nhưng nên chuyển dần sang cấu trúc trên. `deploy.sql` là entrypoint duy nhất để tránh "mỗi người chạy một kiểu".
+## 6) Ghi chú
 
-## Quy tắc phối hợp (quan trọng)
-- **1 file = 1 owner** (ghi `-- OWNER: <ten>` ở đầu file). Người khác không sửa trực tiếp.
-- **Đóng băng schema sớm:** chỉ Schema Owner sửa `01_tables.sql`; đổi cột/bảng phải báo trước (ảnh hưởng proc/seed/app).
-- **Chốt contract trước khi code proc:** tên proc, tham số, kiểu dữ liệu, giá trị trả về/mã lỗi, quy ước tên bảng/cột.
-- **Không sửa file người khác để "chạy tạm"**. Cần stub thì đặt trong file của mình và ghi rõ trong contract.
-- **Mỗi module có test riêng** (`scripts/04_tests/10_*.sql`) tự tạo/cleanup dữ liệu trong phạm vi test.
-- **Quy ước tên object:** `sp_mem_*`, `sp_sales_*`, `sp_fac_*`, `sp_rpt_*`, `trg_*`, `fn_*`, `ix_<table>_<col>`.
-- **Git:** mỗi người 1 nhánh (`feat/...`), PR nhỏ; chỉ Integrator merge và xử lý conflict ở `deploy.sql`. Không commit `.env`/file rác.
-
-## Thứ tự ưu tiên (đến 23:00 27/12)
-
-### P0 — Chốt nền (ngay, 25/12)
-- Chốt schema + contract (proc/tham số/luồng nghiệp vụ). Chỉ định **1 Integrator** giữ `deploy.sql` + schema.
-- Chốt thiết kế `CheckIn` + partition scheme (tạo trước khi sinh data lớn).
-- Dọn entrypoint chạy: có `deploy.sql` chạy được trên DB sạch.
-
-### P1 — Code song song (25/12 -> 26/12 trưa)
-- Thien: function/proc/trigger module membership (gói, điểm, hội viên).
-- Thao: proc bán hàng/hóa đơn/chi tiết + seed giao dịch tối thiểu.
-- Tai: schema/proc master (CN/NV/Tiện ích) + dữ liệu master.
-- Tony: `CheckIn` partition + proc ghi nhận check-in + query báo cáo demo partition.
-- **Mốc:** chạy `deploy.sql` trên DB sạch không lỗi.
-
-### P2 — Data + index + demo partition (26/12 trưa -> 26/12 tối)
-- Sinh dữ liệu đạt yêu cầu (>=70k dòng; `CheckIn` 300k-500k, rải đều theo thời gian để thấy partition).
-- Tạo index bám theo truy vấn/proc thật; có query so sánh trước/sau (nếu cần báo cáo).
-- Có query demo partition elimination (lọc theo cột partition).
-
-### P3 — Ổn định + app + đóng gói (26/12 tối -> 27/12 23:00)
-- Ưu tiên **app gọi được các proc luồng chính** (phục vụ chấm điểm/demo).
-- Script chạy sạch từ đầu đến cuối; test smoke PASS.
-- Đóng gói: README cách chạy, script, data/seed, kịch bản demo.
-
-> Nguyên tắc cắt phạm vi khi gấp: (1) schema chạy được -> (2) proc cho luồng chính -> (3) app gọi được proc -> (4) index/partition có demo tối thiểu.
-
-## Cách chạy nhanh (Docker, local)
-
-```bash
-cp .env.example .env   # chỉnh MSSQL_SA_PASSWORD nếu cần
-docker compose up -d
-
-# Hiện tại (script rời)
-docker compose exec mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -i /scripts/00_reset_db.sql
-docker compose exec mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -i /scripts/01_setup_and_tables.sql
-docker compose exec mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -i /scripts/03_data.sql
-
-# Mục tiêu (sau khi tách file)
-# docker compose exec mssql /opt/mssql-tools18/bin/sqlcmd -S localhost -U sa -P "$MSSQL_SA_PASSWORD" -C -i /scripts/deploy.sql
-```
-
-## Ghi chú kỹ thuật
-- SQL Server 2022 (Docker), collation `Vietnamese_CI_AS` (xem `docker-compose.yml`).
-- Bảng `CheckIn` cần gắn partition scheme ngay từ lúc tạo bảng (tránh phải tạo lại khi đã có data lớn).
-- Seed danh mục hiện có: 3 hạng + 12 gói (Gym/Yoga/Spa/PT). Dữ liệu bulk/benchmark đặt riêng theo cấu trúc `scripts/03_seed/`.
+- `deploy_baseline.sql` và `deploy_optimized.sql` đều tự nạp lại dữ liệu (bao gồm bulk `CheckIn`), nên chạy khá lâu.
+- Nếu chỉ muốn demo nhanh sau khi đã deploy optimized: không cần chạy lại script, chỉ cần `docker compose up -d` và `cd app && npm start`.
+- `BOOKING_TABLE` trong `app/.env` nên đặt là `LichHenPT` (schema chuẩn). `LichHenPT_V5Bench` là tên bảng mock benchmark cũ (không dùng trong luồng chuẩn hiện tại).
