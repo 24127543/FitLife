@@ -330,13 +330,26 @@
           <div class="card-head">
             <div>
               <h2>Ghi nhận vào và ra</h2>
-              <p class="muted">Ghi nhận thời gian hội viên đến và rời phòng tập.</p>
+              <p class="muted">Kiểm tra quyền vào cổng (gói còn hiệu lực) và ghi nhận lượt Check-in / Check-out trên bảng phân vùng.</p>
             </div>
           </div>
-          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
-          <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM3InfoDm05" type="button">Thông tin thêm</button>
-          </div>
+          <form id="m3Dm05Form" class="form grid-3">
+            <label>Mã hội viên <input name="maHV" type="number" required placeholder="VD: 1" /></label>
+            <label>Mã chi nhánh <input name="maCN" type="number" required value="1" /></label>
+            <label>Thao tác
+              <select name="loaiThaoTac">
+                <option value="AUTO">Tự động (Vào / Ra)</option>
+                <option value="IN">Check-in (Vào)</option>
+                <option value="OUT">Check-out (Ra)</option>
+              </select>
+            </label>
+            <label>Thời gian (để trống = hiện tại) <input name="thoiGian" type="datetime-local" /></label>
+            <label>Mã thiết bị (tùy chọn) <input name="maThietBi" type="text" placeholder="Tự động hoặc TB-01-01" /></label>
+            <div class="form-actions">
+              <button class="btn primary" type="submit">Ghi nhận</button>
+              <button class="btn ghost" id="btnM3LoadCheckIn" type="button">Xem lượt gần đây</button>
+            </div>
+          </form>
           <div id="m3Dm05Result" class="result"></div>
         </div>
       </section>
@@ -346,13 +359,20 @@
           <div class="card-head">
             <div>
               <h2>Đặt lịch huấn luyện</h2>
-              <p class="muted">Chọn giờ tập cùng huấn luyện viên.</p>
+              <p class="muted">Đặt buổi tập PT 1-1, kiểm tra đúng chi nhánh công tác (RB-21) và chống trùng lịch (KT-05).</p>
             </div>
           </div>
-          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
-          <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM3InfoDm06" type="button">Thông tin thêm</button>
-          </div>
+          <form id="m3Dm06Form" class="form grid-3">
+            <label>Mã gói đã mua (PT 1-1) <input name="maGoiDM" type="number" required placeholder="VD: 1" /></label>
+            <label>Mã HLV <input name="maHLV" type="number" required placeholder="VD: 1" /></label>
+            <label>Mã chi nhánh <input name="maCN" type="number" required value="1" /></label>
+            <label>Thời gian bắt đầu <input name="thoiGianBatDau" type="datetime-local" required /></label>
+            <label>Thời lượng (phút) <input name="thoiLuongPhut" type="number" value="60" min="15" max="240" /></label>
+            <div class="form-actions">
+              <button class="btn primary" type="submit">Đặt lịch PT</button>
+              <button class="btn ghost" id="btnM3LoadLichPt" type="button">Xem lịch hẹn</button>
+            </div>
+          </form>
           <div id="m3Dm06Result" class="result"></div>
         </div>
       </section>
@@ -362,13 +382,25 @@
           <div class="card-head">
             <div>
               <h2>Đổi hoặc hủy lịch</h2>
-              <p class="muted">Cập nhật lịch tập đã đặt.</p>
+              <p class="muted">Cập nhật giờ/HLV/chi nhánh mới hoặc hủy lịch hẹn PT đang ở trạng thái Đã đặt.</p>
             </div>
           </div>
-          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
-          <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM3InfoDm07" type="button">Thông tin thêm</button>
-          </div>
+          <form id="m3Dm07Form" class="form grid-3">
+            <label>Mã lịch hẹn <input name="maLichHen" type="number" required placeholder="VD: 1" /></label>
+            <label>Hành động
+              <select name="hanhDong">
+                <option value="DOI">Đổi lịch</option>
+                <option value="HUY">Hủy lịch</option>
+              </select>
+            </label>
+            <label>Thời gian mới (nếu đổi) <input name="thoiGianBatDauMoi" type="datetime-local" /></label>
+            <label>Mã HLV mới (tùy chọn) <input name="maHLVMoi" type="number" placeholder="Để trống nếu giữ nguyên" /></label>
+            <label>Mã chi nhánh mới (tùy chọn) <input name="maCNMoi" type="number" placeholder="Để trống nếu giữ nguyên" /></label>
+            <label>Thời lượng mới (phút) <input name="thoiLuongPhut" type="number" value="60" min="15" max="240" /></label>
+            <div class="form-actions">
+              <button class="btn primary" type="submit">Cập nhật lịch</button>
+            </div>
+          </form>
           <div id="m3Dm07Result" class="result"></div>
         </div>
       </section>
@@ -378,13 +410,17 @@
           <div class="card-head">
             <div>
               <h2>Hoàn thành và đánh giá buổi tập</h2>
-              <p class="muted">Xác nhận buổi tập đã diễn ra và ghi nhận xét.</p>
+              <p class="muted">Xác nhận buổi tập PT đã hoàn thành và ghi nhận điểm đánh giá (1–5) cùng nhận xét.</p>
             </div>
           </div>
-          <div class="note-box">Chức năng này đang được hoàn thiện.</div>
-          <div class="form inline filter-bar">
-            <button class="btn ghost" id="btnM3InfoDm08" type="button">Thông tin thêm</button>
-          </div>
+          <form id="m3Dm08Form" class="form grid-3">
+            <label>Mã lịch hẹn <input name="maLichHen" type="number" required placeholder="VD: 1" /></label>
+            <label>Điểm đánh giá (1–5) <input name="diemDanhGia" type="number" min="1" max="5" value="5" /></label>
+            <label>Nhận xét <input name="nhanXet" type="text" placeholder="Buổi tập hiệu quả..." /></label>
+            <div class="form-actions">
+              <button class="btn primary" type="submit">Hoàn thành & Đánh giá</button>
+            </div>
+          </form>
           <div id="m3Dm08Result" class="result"></div>
         </div>
       </section>

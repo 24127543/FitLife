@@ -179,6 +179,63 @@ BEGIN
 END
 GO
 
+/* 7) Benchmark-only table: 84.000 rows for the KT-05 before/after comparison */
+DECLARE @BenchCount BIGINT = (SELECT COUNT_BIG(*) FROM dbo.LichHenPT_V5Bench);
+IF @BenchCount >= 84000
+BEGIN
+    PRINT N'[SKIP] LichHenPT_V5Bench da co ' + CAST(@BenchCount AS NVARCHAR(20)) + N' dong.';
+END
+ELSE IF @BenchCount > 0
+BEGIN
+    RAISERROR(N'LichHenPT_V5Bench dang co duoi 84.000 dong; khong tu dong chen lap.', 16, 1);
+    RETURN;
+END
+ELSE
+BEGIN
+    DECLARE @BenchHLVCount INT = (SELECT COUNT(*) FROM dbo.HLV);
+    DECLARE @BenchCNCount INT = (SELECT COUNT(*) FROM dbo.ChiNhanh);
+
+    IF @BenchHLVCount = 0 OR @BenchCNCount = 0
+    BEGIN
+        RAISERROR(N'Thieu HLV hoac ChiNhanh de tao du lieu benchmark KT-05.', 16, 1);
+        RETURN;
+    END;
+
+    ;WITH HLVMap AS
+    (
+        SELECT MaNV, ROW_NUMBER() OVER (ORDER BY MaNV) AS rn
+        FROM dbo.HLV
+    ),
+    CNMap AS
+    (
+        SELECT MaCN, ROW_NUMBER() OVER (ORDER BY MaCN) AS rn
+        FROM dbo.ChiNhanh
+    ),
+    Tally AS
+    (
+        SELECT TOP (84000) ROW_NUMBER() OVER (ORDER BY (SELECT NULL)) AS n
+        FROM sys.all_objects AS a
+        CROSS JOIN sys.all_objects AS b
+    )
+    INSERT INTO dbo.LichHenPT_V5Bench (MaHLV, MaCN, ThoiGianBatDau, TrangThai)
+    SELECT
+        h.MaNV,
+        c.MaCN,
+        DATEADD(MINUTE,
+            CASE WHEN t.n = 1 THEN 1080 ELSE (t.n % 24) * 60 END,
+            DATEADD(DAY,
+                CASE WHEN t.n = 1 THEN 165 ELSE (t.n * 13) % 365 END,
+                CAST('2026-01-01T00:00:00' AS DATETIME2(3)))),
+        CASE WHEN t.n = 1 THEN N'Đã đặt'
+             WHEN t.n % 10 < 7 THEN N'Đã hoàn thành'
+             WHEN t.n % 10 < 9 THEN N'Đã đặt'
+             ELSE N'Hủy' END
+    FROM Tally AS t
+    JOIN HLVMap AS h ON h.rn = ((t.n - 1) % @BenchHLVCount) + 1
+    JOIN CNMap AS c ON c.rn = ((t.n - 1) % @BenchCNCount) + 1;
+END;
+GO
+
 PRINT N'== [05] SO DONG THUC TE ==';
 SELECT N'HLV' AS Bang, COUNT(*) AS SoDong FROM dbo.HLV
 UNION ALL SELECT N'LeTan', COUNT(*) FROM dbo.LeTan
