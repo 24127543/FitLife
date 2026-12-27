@@ -58,10 +58,19 @@ GO
    --------------------------------------------------------------------- */
 CREATE OR ALTER TRIGGER dbo.TRG_LichSuCongTac_KhoangCongTac
 ON dbo.LichSuCongTac
-AFTER INSERT, UPDATE
+AFTER INSERT, UPDATE, DELETE
 AS
 BEGIN
     SET NOCOUNT ON;
+
+    IF EXISTS (SELECT 1 FROM deleted)
+       AND NOT EXISTS (SELECT 1 FROM inserted)
+    BEGIN
+        RAISERROR(N'RB-17: Khong duoc xoa lich su cong tac.', 16, 1);
+        ROLLBACK TRANSACTION;
+        RETURN;
+    END;
+
     IF NOT EXISTS (SELECT 1 FROM inserted) RETURN;
 
     /* 2a) Khong duoc chong lap khoang cua cung MaNV */
@@ -152,8 +161,7 @@ BEGIN
         RETURN;
     END;
 
-    /* 2f) RB-17: khong duoc sua ban ghi cong tac da ket thuc
-       (Khong bat DELETE tren trigger de seed 05_seed_roles_hr_pt.sql chay idempotent.) */
+    /* 2f) RB-17: khong duoc sua ban ghi cong tac da ket thuc */
     IF EXISTS (
         SELECT 1
         FROM deleted AS d
@@ -209,6 +217,18 @@ BEGIN
     END;
 
     BEGIN TRANSACTION;
+        IF NOT EXISTS (
+            SELECT 1
+            FROM dbo.NhanVien WITH (UPDLOCK, HOLDLOCK)
+            WHERE MaNV = @MaNV
+              AND TrangThai = N'Đang làm'
+        )
+        BEGIN
+            ROLLBACK TRANSACTION;
+            RAISERROR(N'RB-09: Nhan vien khong o trang thai Dang lam.', 16, 1);
+            RETURN;
+        END;
+
         DECLARE @MaCNHienTai INT, @NgayBatDauHienTai DATE;
         SELECT @MaCNHienTai = l.MaCN,
                @NgayBatDauHienTai = l.NgayBatDau
@@ -427,13 +447,12 @@ BEGIN
             GROUP BY lh.MaHLV, CAST(lh.ThoiGianBatDau AS DATE)
         )
         INSERT INTO dbo.HoaHongPT
-            (MaHLV, MaCN, Thang, Nam, SoBuoiHoanThanh, MucHoaHongApDung)
+            (MaNV, MaCN, Thang, Nam, SoBuoi)
         SELECT t.MaHLV,
                c.MaCN,
                @Thang,
                @Nam,
-               SUM(t.SoBuoiNgay),
-               @SoTien
+               SUM(t.SoBuoiNgay)
         FROM TheoNgay AS t
         JOIN dbo.LichSuCongTac AS c
           ON c.MaNV = t.MaHLV
@@ -443,7 +462,7 @@ BEGIN
 
         DECLARE @SoDong INT = @@ROWCOUNT;
         PRINT N'Da tinh ky ' + CAST(@Thang AS NVARCHAR(2)) + N'/' + CAST(@Nam AS NVARCHAR(4))
-              + N': ' + CAST(@SoDong AS NVARCHAR(10)) + N' dong HoaHongPT, MucHoaHongApDung/buoi = '
+              + N': ' + CAST(@SoDong AS NVARCHAR(10)) + N' dong HoaHongPT, SoTien/buoi = '
               + CAST(@SoTien AS NVARCHAR(20)) + N' (TongHoaHong tinh khi truy van).';
     COMMIT TRANSACTION;
     RETURN 0;

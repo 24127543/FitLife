@@ -45,6 +45,70 @@ DECLARE @DaThayDoiTest BIT,
         @NgaySauBatDauTest DATE;
 
 BEGIN TRANSACTION;
+    UPDATE dbo.NhanVien
+    SET TrangThai = N'Đã nghỉ'
+    WHERE MaNV = 61;
+
+    IF @@ROWCOUNT <> 1
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51006, N'Test RB-09 failed: employee 61 is missing.', 1;
+    END;
+
+    BEGIN TRY
+        EXEC dbo.sp_DieuChuyenNhanVien
+             @MaNV = 61,
+             @MaCNMoi = 2,
+             @NgayApDung = '2026-06-01';
+        THROW 51007, N'Test RB-09 failed: terminated employee was transferred.', 1;
+    END TRY
+    BEGIN CATCH
+        IF ERROR_MESSAGE() NOT LIKE N'RB-09: Nhan vien khong o trang thai Dang lam.%'
+        BEGIN
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            THROW;
+        END;
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    END CATCH;
+PRINT N'PASS RB-09: nhan vien da nghi viec bi tu choi dieu chuyen.';
+
+DECLARE @NVLichSuDong INT, @NgayBatDauLichSuDong DATE;
+SELECT TOP (1) @NVLichSuDong = MaNV, @NgayBatDauLichSuDong = NgayBatDau
+FROM dbo.LichSuCongTac
+WHERE NgayKetThuc IS NOT NULL
+ORDER BY MaNV, NgayBatDau;
+
+IF @NVLichSuDong IS NULL
+    THROW 51008, N'Test RB-17 failed: no closed work-history row exists.', 1;
+
+BEGIN TRANSACTION;
+    BEGIN TRY
+        DELETE FROM dbo.LichSuCongTac
+        WHERE MaNV = @NVLichSuDong
+          AND NgayBatDau = @NgayBatDauLichSuDong;
+        THROW 51009, N'Test RB-17 failed: work-history deletion was accepted.', 1;
+    END TRY
+    BEGIN CATCH
+        IF ERROR_MESSAGE() NOT LIKE N'RB-17: Khong duoc xoa lich su cong tac%'
+        BEGIN
+            IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+            THROW;
+        END;
+        IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;
+    END CATCH;
+PRINT N'PASS RB-17: khong the xoa lich su cong tac.';
+
+BEGIN TRANSACTION;
+    EXEC dbo.sp_TinhHoaHongPT @Thang = 6, @Nam = 2026;
+    IF NOT EXISTS (SELECT 1 FROM dbo.HoaHongPT WHERE Thang = 6 AND Nam = 2026)
+    BEGIN
+        ROLLBACK TRANSACTION;
+        THROW 51010, N'Test RB-26 failed: hoa hong was not generated.', 1;
+    END;
+    ROLLBACK TRANSACTION;
+PRINT N'PASS RB-26: sp_TinhHoaHongPT ghi dung schema HoaHongPT.';
+
+BEGIN TRANSACTION;
     EXEC dbo.sp_DieuChuyenNhanVien
          @MaNV = 61,
          @MaCNMoi = 2,
