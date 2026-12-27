@@ -23,11 +23,14 @@ export function setBusy(btn, busy, label) {
   btn.disabled = busy;
   btn.textContent = busy ? (label || 'Đang chạy...') : btn.dataset.label;
 }
-export function formatCell(v) {
+export function formatCell(v, isCode = false) {
   if (v === null || v === undefined) return '<span class="muted">NULL</span>';
   if (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v)) return esc(v.replace('T', ' ').replace(/\.\d+Z?$/, '').replace('Z', ''));
-  if (typeof v === 'number') return esc(v.toLocaleString('vi-VN'));
+  if (typeof v === 'number') return esc(isCode ? String(v) : v.toLocaleString('vi-VN'));
   return esc(v);
+}
+function isCodeColumn(col) {
+  return /^(Ma[A-Z]|STT$)/.test(col);
 }
 export function renderTable(el, rows, opts = {}) {
   if (!rows || rows.length === 0) { showMsg(el, opts.empty || 'Không có dữ liệu.', 'info'); return; }
@@ -35,7 +38,7 @@ export function renderTable(el, rows, opts = {}) {
   const thead = cols.map(c => `<th>${esc(opts.labels?.[c] || c)}</th>`).join('');
   const tbody = rows.map(r => {
     const cls = opts.rowClass ? opts.rowClass(r) : '';
-    return `<tr class="${cls}">${cols.map(c => `<td>${formatCell(r[c])}</td>`).join('')}</tr>`;
+    return `<tr class="${cls}">${cols.map(c => `<td>${formatCell(r[c], isCodeColumn(c))}</td>`).join('')}</tr>`;
   }).join('');
   el.innerHTML = `<div class="table-wrap"><table class="table"><thead><tr>${thead}</tr></thead><tbody>${tbody}</tbody></table></div>`;
 }

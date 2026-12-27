@@ -19,9 +19,14 @@ export function initModule2() {
   }
 
   function renderKV(el, pairs) {
-    const rows = pairs.map(([label, value]) => ({
+    const rows = pairs.map(([label, value, isCode]) => ({
       ThongTin: label,
-      GiaTri: value === null || value === undefined || value === '' ? '—' : value,
+      GiaTri:
+        value === null || value === undefined || value === ''
+          ? '—'
+          : isCode
+            ? String(value)
+            : value,
     }));
     const wrap = document.createElement('div');
     renderTable(wrap, rows, {
@@ -91,12 +96,12 @@ export function initModule2() {
       showMsg(dm01Result, data.message, 'ok');
       const goi = data.goiDaMua;
       renderKV(dm01Result, [
-        ['Mã hóa đơn', data.maHD],
-        ['Mã hội viên', data.maHV],
+        ['Mã hóa đơn', data.maHD, true],
+        ['Mã hội viên', data.maHV, true],
         ['Hội viên', data.hoTenHV],
         ['Hạng hiện tại', data.hoaDon?.TenHang],
         ['Điểm tích lũy', data.hoaDon?.DiemTichLuy],
-        ['Mã gói đã mua', data.maGoiDM],
+        ['Mã gói đã mua', data.maGoiDM, true],
         ['Gói dịch vụ', goi?.TenGoi],
         ['Hiệu lực gói', goi ? `${goi.NgayBatDau} → ${goi.NgayHetHan}` : null],
         ['Tổng tiền hàng', data.tongTienHang],
@@ -188,8 +193,8 @@ export function initModule2() {
       });
       showMsg(dm03Result, data.message, 'ok');
       renderKV(dm03Result, [
-        ['Mã hóa đơn', data.maHD],
-        ['Mã hội viên', data.maHV],
+        ['Mã hóa đơn', data.maHD, true],
+        ['Mã hội viên', data.maHV, true],
         ['Hội viên', data.hoiVien?.HoTenHV],
         ['Điểm ghi thêm', data.soDiem],
         ['Hạng mới', data.hangMoi != null ? (data.tenHangMoi || `#${data.hangMoi}`) : 'Không đổi hạng'],
