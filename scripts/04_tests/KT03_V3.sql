@@ -3,10 +3,10 @@
 File:      KT03_V3.sql
 Project:   FitLifeHub
 Purpose:   Performance verification for KT-03 only (V3) / KB-10
-Database:  FitLifeHub (SQL Server)
+Database:  Database dang duoc chon trong SSMS (SQL Server)
 
 Cach chay:
-1. Mo file trong SSMS, chon database FitLifeHub.
+1. Trong SSMS, chon database FitLife ma ban muon benchmark, sau do mo file nay.
 2. Bat Include Actual Execution Plan (Ctrl+M).
 3. Execute toan bo file mot lan.
 4. Moi cau query benchmark (Baseline va Toi uu) chi chay mot lan.
@@ -21,38 +21,39 @@ Luu y:
 ===============================================================================
 */
 
-USE FitLifeHub;
+-- Khong dung USE: script chay tren database dang duoc chon trong SSMS.
 SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
-DECLARE @MaCN INT = 1;
-DECLARE @TuNgay DATE = '20260601';
-DECLARE @DenNgay DATE = '20260701'; -- exclusive
-DECLARE @SoNgay INT = DATEDIFF(DAY, @TuNgay, @DenNgay);
-DECLARE @DenNgayChot DATE = DATEADD(DAY, -1, @DenNgay);
-DECLARE @SucChua INT;
+DECLARE @KT03_MaCN INT = 1;
+DECLARE @KT03_TuNgay DATE = '20260601';
+DECLARE @KT03_DenNgay DATE = '20260701'; -- exclusive
+DECLARE @KT03_SoNgay INT = DATEDIFF(DAY, @KT03_TuNgay, @KT03_DenNgay);
+DECLARE @KT03_DenNgayChot DATE = DATEADD(DAY, -1, @KT03_DenNgay);
+DECLARE @KT03_SucChua INT;
 
-IF DB_NAME() <> N'FitLifeHub'
-    THROW 51000, N'Hay chay script trong database FitLifeHub.', 1;
 
-IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = @MaCN)
+IF NOT EXISTS (SELECT 1 FROM dbo.ChiNhanh WHERE MaCN = @KT03_MaCN)
     THROW 51001, N'Khong ton tai MaCN = 1.', 1;
 
 IF OBJECT_ID(N'dbo.TongHopLapDayGio', N'U') IS NULL
    OR OBJECT_ID(N'dbo.usp_Job_TongHopLapDay', N'P') IS NULL
     THROW 51002, N'Thieu bang TongHopLapDayGio hoac usp_Job_TongHopLapDay.', 1;
 
-SELECT @SucChua = SucChua
+SELECT @KT03_SucChua = SucChua
 FROM dbo.ChiNhanh
-WHERE MaCN = @MaCN;
+WHERE MaCN = @KT03_MaCN;
 
-IF ISNULL(@SucChua, 0) <= 0
+IF ISNULL(@KT03_SucChua, 0) <= 0
     THROW 51003, N'SucChua cua chi nhanh phai lon hon 0.', 1;
 
 PRINT N'CHUAN BI: Lam moi TongHopLapDayGio cho thang 06/2026';
 EXEC dbo.usp_Job_TongHopLapDay
-    @TuNgay = @TuNgay,
-    @DenNgay = @DenNgayChot;
+    @TuNgay = @KT03_TuNgay,
+    @DenNgay = @KT03_DenNgayChot;
+
+DROP TABLE IF EXISTS #KT03_Baseline;
+DROP TABLE IF EXISTS #KT03_Optimized;
 
 CREATE TABLE #KT03_Baseline
 (
@@ -91,10 +92,10 @@ PRINT N'KT-03 | BASELINE | CHAY 1 LAN';
                 ELSE ci.ThoiGianVao
             END) AS GioRa
     FROM dbo.CheckIn AS ci WITH (INDEX(1), FORCESCAN)
-    WHERE ci.MaCN = @MaCN
+    WHERE ci.MaCN = @KT03_MaCN
       -- Lay tu ngay truoc de khong bo sot luot qua dem vao ngay 01/06.
-      AND ci.ThoiGianVao >= DATEADD(DAY, -1, CAST(@TuNgay AS DATETIME2(3)))
-      AND ci.ThoiGianVao < CAST(@DenNgay AS DATETIME2(3))
+      AND ci.ThoiGianVao >= DATEADD(DAY, -1, CAST(@KT03_TuNgay AS DATETIME2(3)))
+      AND ci.ThoiGianVao < CAST(@KT03_DenNgay AS DATETIME2(3))
 ),
 CoMatTheoNgayGio AS
 (
@@ -108,8 +109,8 @@ CoMatTheoNgayGio AS
         (12),(13),(14),(15),(16),(17),(18),(19),(20),(21),(22),(23)
     ) AS n(Gio)
     WHERE (n.Gio = 0 OR DATEADD(HOUR, n.Gio, c.GioVao) < c.GioRa)
-      AND DATEADD(HOUR, n.Gio, c.GioVao) >= CAST(@TuNgay AS DATETIME2(3))
-      AND DATEADD(HOUR, n.Gio, c.GioVao) < CAST(@DenNgay AS DATETIME2(3))
+      AND DATEADD(HOUR, n.Gio, c.GioVao) >= CAST(@KT03_TuNgay AS DATETIME2(3))
+      AND DATEADD(HOUR, n.Gio, c.GioVao) < CAST(@KT03_DenNgay AS DATETIME2(3))
     GROUP BY
         CAST(DATEADD(HOUR, n.Gio, c.GioVao) AS DATE),
         CAST(DATEPART(HOUR, DATEADD(HOUR, n.Gio, c.GioVao)) AS TINYINT)
@@ -118,7 +119,7 @@ INSERT INTO #KT03_Baseline (Gio, SoHoiVienCoMat, TyLeLapDay)
 SELECT
     Gio,
     SUM(SoHoiVien),
-    CAST(SUM(SoHoiVien) * 100.0 / @SoNgay / @SucChua AS DECIMAL(9,2))
+    CAST(SUM(SoHoiVien) * 100.0 / @KT03_SoNgay / @KT03_SucChua AS DECIMAL(9,2))
 FROM CoMatTheoNgayGio
 GROUP BY Gio
 OPTION (RECOMPILE);
@@ -133,11 +134,11 @@ INSERT INTO #KT03_Optimized (Gio, SoHoiVienCoMat, TyLeLapDay)
 SELECT
     Gio,
     SUM(SoHoiVien),
-    CAST(SUM(SoHoiVien) * 100.0 / @SoNgay / @SucChua AS DECIMAL(9,2))
+    CAST(SUM(SoHoiVien) * 100.0 / @KT03_SoNgay / @KT03_SucChua AS DECIMAL(9,2))
 FROM dbo.TongHopLapDayGio
-WHERE MaCN = @MaCN
-  AND Ngay >= @TuNgay
-  AND Ngay < @DenNgay
+WHERE MaCN = @KT03_MaCN
+  AND Ngay >= @KT03_TuNgay
+  AND Ngay < @KT03_DenNgay
 GROUP BY Gio
 OPTION (RECOMPILE);
 
