@@ -33,6 +33,7 @@ DECLARE @MaCN INT = 1;
 DECLARE @TuNgay DATE = '20260601';
 DECLARE @DenNgay DATE = '20260701'; -- exclusive upper bound
 DECLARE @SoNgay INT = DATEDIFF(DAY, @TuNgay, @DenNgay);
+DECLARE @DenNgayChot DATE = DATEADD(DAY, -1, @DenNgay); -- ngay 30/06/2026, inclusive
 
 IF DB_NAME() <> N'FitLifeHub'
     THROW 51000, N'Hay chay script trong database FitLifeHub.', 1;
@@ -53,11 +54,11 @@ PRINT N'==============================================================';
 -- Làm mới dữ liệu tổng hợp để phép so sánh không bị ảnh hưởng bởi summary cũ.
 EXEC dbo.usp_TongHop_DoanhThu
     @TuNgay = @TuNgay,
-    @DenNgay = DATEADD(DAY, -1, @DenNgay);
+    @DenNgay = @DenNgayChot;
 
 EXEC dbo.usp_Job_TongHopLapDay
     @TuNgay = @TuNgay,
-    @DenNgay = DATEADD(DAY, -1, @DenNgay);
+    @DenNgay = @DenNgayChot;
 
 SET STATISTICS IO ON;
 SET STATISTICS TIME ON;
