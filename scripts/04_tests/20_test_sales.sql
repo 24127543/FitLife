@@ -75,16 +75,28 @@ CREATE PROCEDURE #M2_Cleanup @MaSP INT
 AS
 BEGIN
     SET NOCOUNT ON;
-    -- Chỉ xóa dữ liệu của chi nhánh/nhân viên test (mã âm)
-    DELETE ct FROM dbo.ChiTietHoaDonSP ct JOIN dbo.HoaDon h ON h.MaHD = ct.MaHD WHERE h.MaCN = -9001;
-    DELETE ct FROM dbo.ChiTietHoaDon ct JOIN dbo.HoaDon h ON h.MaHD = ct.MaHD WHERE h.MaCN = -9001;
-    DELETE dbo.HoaDon WHERE MaCN = -9001;
-    DELETE dbo.TongHopDoanhThuNgay WHERE MaCN = -9001;
-    DELETE dbo.TonKho WHERE MaSP = @MaSP;
-    DELETE dbo.SanPham WHERE MaSP = @MaSP;
-    DELETE dbo.LichSuCongTac WHERE MaNV = -9001;
-    DELETE dbo.NhanVien WHERE MaNV = -9001;
-    DELETE dbo.ChiNhanh WHERE MaCN = -9001;
+    DECLARE @HasTrg BIT = CASE WHEN OBJECT_ID(N'dbo.TRG_LichSuCongTac_KhoangCongTac', N'TR') IS NOT NULL THEN 1 ELSE 0 END;
+    BEGIN TRY
+        -- Chỉ xóa dữ liệu của chi nhánh/nhân viên test (mã âm)
+        DELETE ct FROM dbo.ChiTietHoaDonSP ct JOIN dbo.HoaDon h ON h.MaHD = ct.MaHD WHERE h.MaCN = -9001;
+        DELETE ct FROM dbo.ChiTietHoaDon ct JOIN dbo.HoaDon h ON h.MaHD = ct.MaHD WHERE h.MaCN = -9001;
+        DELETE dbo.HoaDon WHERE MaCN = -9001;
+        DELETE dbo.TongHopDoanhThuNgay WHERE MaCN = -9001;
+        DELETE dbo.TonKho WHERE MaCN = -9001 OR MaSP = @MaSP;
+        DELETE dbo.SanPham WHERE MaSP = @MaSP OR TenSP = N'SP Sales Test';
+        IF @HasTrg = 1
+            DISABLE TRIGGER dbo.TRG_LichSuCongTac_KhoangCongTac ON dbo.LichSuCongTac;
+        DELETE dbo.LichSuCongTac WHERE MaNV = -9001;
+        IF @HasTrg = 1
+            ENABLE TRIGGER dbo.TRG_LichSuCongTac_KhoangCongTac ON dbo.LichSuCongTac;
+        DELETE dbo.NhanVien WHERE MaNV = -9001;
+        DELETE dbo.ChiNhanh WHERE MaCN = -9001;
+    END TRY
+    BEGIN CATCH
+        IF @HasTrg = 1
+            ENABLE TRIGGER dbo.TRG_LichSuCongTac_KhoangCongTac ON dbo.LichSuCongTac;
+        THROW;
+    END CATCH;
 END;
 GO
 
