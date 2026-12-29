@@ -79,6 +79,15 @@ case "$JOB" in
   *) echo "Lỗi: job '$JOB' không hợp lệ (chỉ nhận goi hoặc diem)." >&2; exit 1 ;;
 esac
 
+if [[ ! "$DB_NAME" =~ ^[A-Za-z0-9_]+$ ]]; then
+  echo "Lỗi: FITLIFE_DB_NAME chỉ được chứa chữ, số và dấu gạch dưới." >&2
+  exit 1
+fi
+if [[ ! "$CONTAINER" =~ ^[A-Za-z0-9][A-Za-z0-9_.-]*$ ]]; then
+  echo "Lỗi: FITLIFE_MSSQL_CONTAINER không hợp lệ." >&2
+  exit 1
+fi
+
 ISO_RE='^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,3})?$'
 if [[ -n "$NOW_OVERRIDE" && ! "$NOW_OVERRIDE" =~ $ISO_RE ]]; then
   echo "Lỗi: --now phải có dạng YYYY-MM-DDTHH:MM:SS[.mmm]." >&2

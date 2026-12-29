@@ -30,7 +30,9 @@ done
 
 build_block() {
   printf '%s\n' "$BEGIN"
-  sed "s|__REPO_DIR__|$ROOT_DIR|g" "$TEMPLATE"
+  while IFS= read -r line; do
+    printf '%s\n' "${line//__REPO_DIR__/$ROOT_DIR}"
+  done < "$TEMPLATE"
   printf '%s\n' "$END"
 }
 

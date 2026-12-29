@@ -196,7 +196,7 @@ FitLife/
 | `goi` | `00:00:01` hằng ngày (`0 0 * * *`) | `dbo.usp_Job_HetHanGoi` | Chuyển `GoiDaMua.TrangThai` sang `Hết hạn` |
 | `diem` | `00:10:00` hằng ngày (`10 0 * * *`) | `dbo.usp_Job_HetHanDiem` | Chuyển điểm quá 12 tháng sang `Hết hạn`, trừ cache `DiemTichLuy`, ghi hạ hạng |
 
-> Cron chỉ có độ phân giải theo **phút**: entry `0 0 * * *` khớp phút `00:00`, nên `scripts/05_jobs/run_daily_jobs.sh` tự canh tới đúng **giây thứ 1** rồi mới gọi proc, đồng thời truyền mốc `@Now` tường minh (`YYYY-MM-DDTHH:MM:SS`). Nếu máy ngủ/cron chạy trễ, script chạy bù ngay với mốc của ngày hôm đó; cả 2 proc đều idempotent (chạy lại không trừ điểm hai lần).
+> Cron chỉ có độ phân giải theo **phút**: entry `0 0 * * *` khớp phút `00:00`, nên `scripts/05_jobs/run_daily_jobs.sh` tự canh tới đúng **giây thứ 1** khi cron khởi động đúng giờ, rồi truyền mốc `@Now` tường minh (`YYYY-MM-DDTHH:MM:SS`). Nếu máy ngủ/cron chạy trễ trong ngày, script chạy bù ngay với mốc của ngày hôm đó (không đảm bảo đúng giây khi trễ, và cron không tự replay ngày đã bỏ lỡ); cả 2 proc đều idempotent nên chạy lại không trừ điểm hai lần.
 
 ### Cài đặt (chạy 1 lần)
 
@@ -222,7 +222,7 @@ Script tự lấy đường dẫn repo, thay `__REPO_DIR__` trong `scripts/05_jo
 ./scripts/05_jobs/install-cron.sh --uninstall
 ```
 
-Script đọc `MSSQL_SA_PASSWORD` / `MSSQL_PORT` từ `.env` ở root, lấy mật khẩu từ biến môi trường **bên trong container** (không lộ trên command line của host), dùng `flock` chống chạy trùng và thử lại tối đa 3 lần nếu container chưa sẵn sàng. Log chạy nằm ở `scripts/05_jobs/logs/jobs.log`, lỗi cron ở `scripts/05_jobs/logs/cron.log` (đã được `.gitignore`). Có thể đổi container/DB/múi giờ qua `FITLIFE_MSSQL_CONTAINER`, `FITLIFE_DB_NAME`, `FITLIFE_TZ`.
+Script nạp `.env` ở root để lấy `MSSQL_SA_PASSWORD` (chỉ dùng làm mật khẩu của container); lệnh `sqlcmd` chạy bên trong container và đọc mật khẩu từ biến môi trường của container, **không truyền mật khẩu trên command line của `docker exec`**. Script dùng `flock` chống chạy trùng và thử lại tối đa 3 lần nếu container chưa sẵn sàng. Log chạy nằm ở `scripts/05_jobs/logs/jobs.log`, lỗi cron ở `scripts/05_jobs/logs/cron.log` (đã được `.gitignore`). Có thể đổi container/DB/múi giờ qua `FITLIFE_MSSQL_CONTAINER`, `FITLIFE_DB_NAME`, `FITLIFE_TZ`.
 
 ## 7) Ghi chú
 
