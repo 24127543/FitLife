@@ -16,3 +16,6 @@ skills-lock.json
 /docs/
 
 __pycache__
+
+# Local job logs / locks
+/scripts/05_jobs/logs/
