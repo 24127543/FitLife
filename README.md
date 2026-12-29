@@ -168,13 +168,18 @@ FitLife/
 │   │       ├── load_mssql.js      # loader dự phòng qua app/node_modules/mssql
 │   │       ├── README.txt         # ghi chú/giản lược về dataset
 │   │       └── out/, small/       # CSV sinh ra (full ~340MB / bản --scale 0.05)
-│   └── 04_tests/                  # smoke test, kiểm thử ràng buộc & benchmark SQL
-│       ├── 01_smoke_schema.sql
-│       ├── 05_constraint_rb38.sql
-│       ├── 10_test_membership.sql
-│       ├── 20_test_sales.sql
-│       ├── 30_test_facility.sql
-│       └── 40_test_checkin_partition.sql
+│   ├── 04_tests/                  # smoke test, kiểm thử ràng buộc & benchmark SQL
+│   │   ├── 01_smoke_schema.sql
+│   │   ├── 05_constraint_rb38.sql
+│   │   ├── 10_test_membership.sql
+│   │   ├── 20_test_sales.sql
+│   │   ├── 30_test_facility.sql
+│   │   └── 40_test_checkin_partition.sql
+│   └── 05_jobs/                   # tự động hóa 2 job hết hạn bằng cron host
+│       ├── run_daily_jobs.sh      # canh đúng giây + gọi sqlcmd trong container MSSQL
+│       ├── crontab.fitlife        # mẫu 2 dòng cron (00:00:01 / 00:10:00)
+│       ├── install-cron.sh        # cài / gỡ cron, giữ nguyên entry khác
+│       └── test_jobs.sh           # kiểm thử cấu hình bằng --dry-run
 └── app/                           # web app demo (Module 1)
     ├── .env / .env.example
     ├── package.json, server.js, db.js
@@ -182,7 +187,44 @@ FitLife/
     └── public/                    # index.html, app.js, style.css, js/, plans/
 ```
 
-## 6) Ghi chú
+## 6) Tự động hóa 2 job hết hạn (cron)
+
+`dbo.usp_Job_HetHanGoi` và `dbo.usp_Job_HetHanDiem` (`scripts/02_programmability/10_procs_membership.sql`) mới chỉ là stored procedure. SQL Server 2022 chạy trong Docker Linux nên **không có SQL Server Agent**; dùng `cron` trên host để gọi `sqlcmd` trong container theo lịch:
+
+| Job | Lịch (`Asia/Ho_Chi_Minh`) | Procedure | Tác dụng |
+|---|---|---|---|
+| `goi` | `00:00:01` hằng ngày (`0 0 * * *`) | `dbo.usp_Job_HetHanGoi` | Chuyển `GoiDaMua.TrangThai` sang `Hết hạn` |
+| `diem` | `00:10:00` hằng ngày (`10 0 * * *`) | `dbo.usp_Job_HetHanDiem` | Chuyển điểm quá 12 tháng sang `Hết hạn`, trừ cache `DiemTichLuy`, ghi hạ hạng |
+
+> Cron chỉ có độ phân giải theo **phút**: entry `0 0 * * *` khớp phút `00:00`, nên `scripts/05_jobs/run_daily_jobs.sh` tự canh tới đúng **giây thứ 1** khi cron khởi động đúng giờ, rồi truyền mốc `@Now` tường minh (`YYYY-MM-DDTHH:MM:SS`). Nếu máy ngủ/cron chạy trễ trong ngày, script chạy bù ngay với mốc của ngày hôm đó (không đảm bảo đúng giây khi trễ, và cron không tự replay ngày đã bỏ lỡ); cả 2 proc đều idempotent nên chạy lại không trừ điểm hai lần.
+
+### Cài đặt (chạy 1 lần)
+
+```bash
+chmod +x scripts/05_jobs/*.sh
+./scripts/05_jobs/install-cron.sh
+```
+
+Script tự lấy đường dẫn repo, thay `__REPO_DIR__` trong `scripts/05_jobs/crontab.fitlife`, rồi cài khối `BEGIN/END FITLIFE DAILY JOBS` vào crontab của user hiện tại — **giữ nguyên các dòng cron khác** và chạy lại nhiều lần không bị nhân bản. Điều kiện: user có quyền `docker exec` (thuộc nhóm `docker`) và dịch vụ `cron` đang chạy (`sudo service cron status`).
+
+### Chạy thử / gỡ cài đặt
+
+```bash
+# Xem trước lệnh sẽ chạy, không đụng DB
+./scripts/05_jobs/run_daily_jobs.sh goi --dry-run
+./scripts/05_jobs/run_daily_jobs.sh diem --dry-run
+
+# Chạy ngay (bỏ qua canh giờ); có thể chỉ định mốc @Now để kiểm thử
+./scripts/05_jobs/run_daily_jobs.sh goi --no-wait
+./scripts/05_jobs/run_daily_jobs.sh diem --now 2026-12-30T00:10:00
+
+# Gỡ 2 dòng cron FitLife (không xóa cron của tác vụ khác)
+./scripts/05_jobs/install-cron.sh --uninstall
+```
+
+Script nạp `.env` ở root để lấy `MSSQL_SA_PASSWORD` (chỉ dùng làm mật khẩu của container); lệnh `sqlcmd` chạy bên trong container và đọc mật khẩu từ biến môi trường của container, **không truyền mật khẩu trên command line của `docker exec`**. Script dùng `flock` chống chạy trùng và thử lại tối đa 3 lần nếu container chưa sẵn sàng. Log chạy nằm ở `scripts/05_jobs/logs/jobs.log`, lỗi cron ở `scripts/05_jobs/logs/cron.log` (đã được `.gitignore`). Có thể đổi container/DB/múi giờ qua `FITLIFE_MSSQL_CONTAINER`, `FITLIFE_DB_NAME`, `FITLIFE_TZ`.
+
+## 7) Ghi chú
 
 - `deploy_baseline.sql` và `deploy_optimized.sql` **chỉ tạo khung DB** (chạy nhanh); còn `seed_18m.sh` sẽ DROP DB + deploy + sinh/nạp lại toàn bộ dataset 18 tháng nên chạy khá lâu, đặc biệt ở `--scale 1.0`.
 - Nếu chỉ muốn demo nhanh sau khi đã nạp xong: không cần chạy lại script, chỉ cần `docker compose up -d` và `cd app && npm start`.
